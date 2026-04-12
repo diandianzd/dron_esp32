@@ -1,4 +1,6 @@
 #include <Arduino.h>
+#include <WiFi.h>
+#include <esp_now.h>
 
 
 #ifndef LED_BUILTIN
@@ -45,6 +47,15 @@ void printPlotData(unsigned long nowMs) {
 void setup() {
   Serial.begin(115200);
   delay(500);
+
+
+  WiFi.mode(WIFI_STA);
+
+  if (esp_now_init() == ESP_OK) {
+    Serial.println("ESP-NOW supported");
+  } else {
+    Serial.println("ESP-NOW init failed");
+  }
 
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
