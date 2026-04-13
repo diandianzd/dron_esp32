@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 GPIO 可视化速查</title>
+  <style>
+    :root {
+      --bg: #f5efe4;
+      --paper: rgba(255, 251, 245, 0.9);
+      --panel: rgba(255, 249, 240, 0.86);
+      --ink: #152230;
+      --muted: #5d6973;
+      --line: rgba(21, 34, 48, 0.08);
+      --shadow: 0 20px 50px rgba(44, 31, 14, 0.12);
+      --safe: #2f855a;
+      --safe-bg: #d9f4e4;
+      --adc: #2874a6;
+      --adc-bg: #dbeeff;
+      --input: #6b46c1;
+      --input-bg: #eee5ff;
+      --warn: #dd6b20;
+      --warn-bg: #ffe7d5;
+      --danger: #c53030;
+      --danger-bg: #ffd9d8;
+      --neutral: #6b7280;
+      --neutral-bg: #edf2f7;
+      --board-width: 760;
+      --board-height: 1120;
+      --board-display-width: 360;
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Avenir Next", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(221, 193, 145, 0.28), transparent 25%),
+        radial-gradient(circle at 90% 10%, rgba(39, 116, 166, 0.12), transparent 26%),
+        linear-gradient(180deg, #fbf7f0 0%, var(--bg) 100%);
+    }
+
+    .page {
+      width: min(1320px, calc(100% - 28px));
+      margin: 16px auto 32px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .hero,
+    .panel,
+    .board-card,
+    .details-card,
+    .catalog-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .hero {
+      padding: 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .hero-copy h1 {
+      margin: 0 0 12px;
+      font-size: clamp(30px, 4.4vw, 58px);
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+    }
+
+    .hero-copy p {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--muted);
+      max-width: 880px;
+    }
+
+    .hero-note {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      background: rgba(21, 34, 48, 0.04);
+      border: 1px solid rgba(21, 34, 48, 0.06);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .hero-side {
+      display: grid;
+      gap: 12px;
+    }
+
+    .hero-status {
+      padding: 18px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(247, 240, 228, 0.94) 100%);
+      border: 1px solid var(--line);
+    }
+
+    .hero-status strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .hero-status span {
+      display: block;
+      font-size: 24px;
+      line-height: 1.15;
+      letter-spacing: -0.04em;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.75);
+    }
+
+    .stat strong {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .stat span {
+      display: block;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+    }
+
+    .panel,
+    .board-card,
+    .details-card,
+    .catalog-card {
+      padding: 20px;
+    }
+
+    .panel h2,
+    .details-card h2,
+    .catalog-card h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      letter-spacing: -0.03em;
+    }
+
+    .panel p,
+    .details-card p,
+    .catalog-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .search-row {
+      display: grid;
+      gap: 12px;
+    }
+
+    .search-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .search-actions span {
+      opacity: 0.88;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(21, 34, 48, 0.1);
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+      box-shadow: inset 0 1px 2px rgba(21, 34, 48, 0.04);
+    }
+
+    .search-input:focus {
+      outline: 2px solid rgba(39, 116, 166, 0.16);
+      border-color: rgba(39, 116, 166, 0.26);
+    }
+
+    .chip-row,
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .chip {
+      border: 1px solid rgba(21, 34, 48, 0.08);
+      background: rgba(255, 255, 255, 0.76);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 10px 14px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+    }
+
+    .chip:hover,
+    .chip:focus-visible,
+    .preset-card:hover,
+    .preset-card:focus-visible,
+    .pin-card:hover,
+    .pin-card:focus-visible {
+      transform: translateY(-1px);
+      outline: none;
+      box-shadow: 0 8px 18px rgba(21, 34, 48, 0.1);
+    }
+
+    .chip.active {
+      background: #152230;
+      color: #fff8ee;
+      border-color: #152230;
+    }
+
+    .chip.ghost {
+      background: rgba(21, 34, 48, 0.04);
+    }
+
+    .preset-card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .preset-card {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.82);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+    }
+
+    .preset-card.active {
+      border-color: rgba(21, 34, 48, 0.22);
+      background: linear-gradient(135deg, rgba(255, 252, 248, 0.98) 0%, rgba(240, 247, 251, 0.96) 100%);
+    }
+
+    .preset-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+
+    .preset-card span {
+      display: block;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 13px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(360px, 440px) minmax(0, 1fr) minmax(320px, 380px);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .details-card,
+    .catalog-card,
+    .board-card {
+      display: grid;
+      gap: 14px;
+    }
+
+    .board-card {
+      justify-items: center;
+      align-content: start;
+    }
+
+    .details-topline,
+    .catalog-top,
+    .board-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .board-card-header {
+      width: 100%;
+      max-width: 396px;
+    }
+
+    .board-card-header strong,
+    .catalog-top h2 {
+      color: var(--ink);
+    }
+
+    .focus-name {
+      margin: 2px 0 0;
+      font-size: 36px;
+      line-height: 1;
+      letter-spacing: -0.05em;
+    }
+
+    .detail-block {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.8);
+    }
+
+    .detail-block strong,
+    .recommendation strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .recommendation {
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, rgba(21, 34, 48, 0.95) 0%, rgba(35, 55, 77, 0.94) 100%);
+      color: #fff8ef;
+    }
+
+    .recommendation strong {
+      opacity: 0.76;
+    }
+
+    .recommendation span,
+    .recommendation p {
+      color: rgba(255, 248, 239, 0.92);
+      line-height: 1.6;
+    }
+
+    .board-shell {
+      width: 100%;
+      max-width: 396px;
+      padding: 10px;
+      border-radius: var(--radius-xl);
+      background: linear-gradient(180deg, rgba(247, 241, 232, 0.98) 0%, rgba(236, 227, 213, 0.96) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 10px 22px rgba(40, 27, 12, 0.08);
+    }
+
+    .board-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .board-wrap {
+      --board-scale: 1;
+      position: relative;
+      width: calc(var(--board-width) * 1px * var(--board-scale));
+      height: calc(var(--board-height) * 1px * var(--board-scale));
+    }
+
+    .board {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(var(--board-width) * 1px);
+      height: calc(var(--board-height) * 1px);
+      padding: 28px 18px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #395063 0%, #2c3d4d 100%);
+      transform: scale(var(--board-scale));
+      transform-origin: top left;
+      overflow: hidden;
+    }
+
+    .board::before,
+    .board::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .board::before {
+      background:
+        linear-gradient(90deg, transparent 0 92px, rgba(223, 184, 97, 0.11) 92px 94px, transparent 94px calc(100% - 94px), rgba(223, 184, 97, 0.11) calc(100% - 94px) calc(100% - 92px), transparent calc(100% - 92px) 100%),
+        radial-gradient(circle at top center, rgba(255, 255, 255, 0.1), transparent 24%);
+      opacity: 0.7;
+    }
+
+    .board::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 24%, transparent 82%, rgba(10, 15, 22, 0.05) 100%);
+    }
+
+    .usb,
+    .button-cluster,
+    .board-brand,
+    .module,
+    .module-caption,
+    .silkscreen,
+    .pins {
+      position: absolute;
+    }
+
+    .usb {
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      width: 116px;
+      height: 52px;
+      border-radius: 0 0 18px 18px;
+      background: linear-gradient(180deg, #c5cfda 0%, #8b98a5 100%);
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+    }
+
+    .usb::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 8px;
+      transform: translateX(-50%);
+      width: 62px;
+      height: 18px;
+      border-radius: 0 0 8px 8px;
+      background: rgba(35, 43, 52, 0.32);
+    }
+
+    .board-brand {
+      left: 50%;
+      top: 92px;
+      transform: translateX(-50%);
+      text-align: center;
+      color: rgba(245, 242, 235, 0.76);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .board-brand small {
+      display: block;
+      margin-top: 5px;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      opacity: 0.75;
+    }
+
+    .button-cluster {
+      top: 34px;
+      display: grid;
+    }
+
+    .button-cluster.left {
+      left: 40px;
+    }
+
+    .button-cluster.right {
+      right: 40px;
+    }
+
+    .tiny-button {
+      width: 42px;
+      height: 20px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #c9d3dc 0%, #8a96a2 100%);
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+      position: relative;
+    }
+
+    .tiny-button::after {
+      content: attr(data-label);
+      position: absolute;
+      top: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(245, 242, 235, 0.58);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .module {
+      left: 270px;
+      top: 208px;
+      width: 220px;
+      height: 448px;
+      display: grid;
+      place-items: center;
+      z-index: 1;
+    }
+
+    .module::before {
+      content: "";
+      position: absolute;
+      inset: 14px 18px;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(20, 29, 38, 0.34) 0%, rgba(10, 14, 20, 0.3) 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .module-image {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.28));
+    }
+
+    .module-caption {
+      left: 50%;
+      top: 676px;
+      transform: translateX(-50%);
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(245, 242, 235, 0.84);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .silkscreen {
+      left: 50%;
+      bottom: 126px;
+      transform: translateX(-50%);
+      width: 280px;
+      text-align: center;
+      color: rgba(245, 242, 235, 0.54);
+      font-size: 10px;
+      line-height: 1.6;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .pins {
+      top: 126px;
+      display: grid;
+      gap: 8px;
+      width: 146px;
+    }
+
+    .pins.left {
+      left: 14px;
+    }
+
+    .pins.right {
+      right: 14px;
+    }
+
+    .pin {
+      position: relative;
+      border: 0;
+      min-height: 34px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      color: #13212a;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease, opacity 140ms ease;
+      box-shadow: 0 6px 12px rgba(8, 11, 15, 0.18);
+    }
+
+    .pins.left .pin {
+      border-radius: 12px 18px 18px 12px;
+    }
+
+    .pins.right .pin {
+      border-radius: 18px 12px 12px 18px;
+    }
+
+    .pin:hover,
+    .pin:focus-visible {
+      transform: translateY(-1px) scale(1.02);
+      filter: saturate(1.08);
+      outline: none;
+    }
+
+    .pin.active {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3), 0 10px 24px rgba(8, 11, 15, 0.28);
+    }
+
+    .pin.recommended {
+      box-shadow: 0 0 0 2px rgba(255, 214, 10, 0.3), 0 10px 24px rgba(8, 11, 15, 0.22);
+    }
+
+    .pin.dimmed,
+    .pin-card.dimmed {
+      opacity: 0.34;
+    }
+
+    .pin::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 14px;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, #e2b861 0%, #b37d2c 100%);
+      border-radius: 5px;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.14);
+    }
+
+    .pins.left .pin::before {
+      right: -10px;
+    }
+
+    .pins.right .pin::before {
+      left: -10px;
+    }
+
+    .pin::after {
+      content: attr(data-tag);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .safe { background: var(--safe-bg); }
+    .adc { background: var(--adc-bg); }
+    .input { background: var(--input-bg); }
+    .warn { background: var(--warn-bg); }
+    .danger { background: var(--danger-bg); }
+    .neutral { background: var(--neutral-bg); }
+
+    .pin-list {
+      display: grid;
+      gap: 10px;
+      max-height: 820px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .pin-card {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.82);
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+
+    .pin-card.active {
+      border-color: rgba(21, 34, 48, 0.22);
+      box-shadow: 0 12px 26px rgba(21, 34, 48, 0.1);
+    }
+
+    .pin-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .pin-card-head strong {
+      font-size: 16px;
+      letter-spacing: -0.03em;
+    }
+
+    .pin-card-head span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pin-card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(21, 34, 48, 0.06);
+      color: var(--ink);
+    }
+
+    .badge.safe { background: var(--safe-bg); }
+    .badge.adc { background: var(--adc-bg); }
+    .badge.input { background: var(--input-bg); }
+    .badge.warn { background: var(--warn-bg); }
+    .badge.danger { background: var(--danger-bg); }
+    .badge.neutral { background: var(--neutral-bg); }
+
+    .legend {
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .tips-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .schematic-shell {
+      margin-top: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .schematic-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .schematic-toolbar strong {
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    .schematic-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .schematic-frame {
+      padding: 14px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.82);
+      overflow: hidden;
+    }
+
+    .schematic-preview {
+      position: relative;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid rgba(21, 34, 48, 0.08);
+      background: linear-gradient(180deg, rgba(248, 245, 239, 0.96) 0%, rgba(239, 231, 220, 0.96) 100%);
+      cursor: zoom-in;
+    }
+
+    .schematic-preview::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 72px;
+      background: linear-gradient(180deg, transparent 0%, rgba(20, 26, 34, 0.28) 100%);
+      pointer-events: none;
+    }
+
+    .schematic-image {
+      display: block;
+      width: 100%;
+      max-height: 260px;
+      height: auto;
+      border-radius: 12px;
+      background: #ffffff;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .schematic-caption {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: #fff8ef;
+      z-index: 1;
+      font-size: 12px;
+    }
+
+    .schematic-caption strong {
+      display: block;
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    .schematic-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 20px;
+      background: rgba(10, 16, 22, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+    }
+
+    .schematic-modal.open {
+      display: grid;
+    }
+
+    .schematic-dialog {
+      width: min(1180px, 100%);
+      max-height: min(90vh, 920px);
+      display: grid;
+      gap: 12px;
+      padding: 16px;
+      border-radius: var(--radius-xl);
+      background: rgba(255, 251, 245, 0.98);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.28);
+    }
+
+    .schematic-dialog-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .schematic-dialog-top strong {
+      display: block;
+      color: var(--ink);
+      font-size: 16px;
+      margin-bottom: 2px;
+    }
+
+    .schematic-dialog-frame {
+      overflow: auto;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .schematic-dialog-image {
+      display: block;
+      width: min(1400px, 100%);
+      min-width: 860px;
+      height: auto;
+    }
+
+    .tip-card {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.78);
+    }
+
+    .tip-card strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1180px) {
+      .workspace {
+        grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+      }
+
+      .catalog-card {
+        grid-column: 1 / -1;
+      }
+
+      .pin-list {
+        max-height: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .tips-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 960px) {
+      .hero,
+      .control-grid,
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .board-card {
+        order: -1;
+      }
+
+      .pin-list,
+      .stats,
+      .preset-card-grid,
+      .tips-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page {
+        width: min(100% - 16px, 1320px);
+        margin: 8px auto 22px;
+      }
+
+      .hero,
+      .panel,
+      .board-card,
+      .details-card,
+      .catalog-card,
+      .legend {
+        padding: 16px;
+      }
+
+      .hero-copy h1 {
+        font-size: 38px;
+      }
+
+      .schematic-image {
+        max-height: 200px;
+      }
+
+      .schematic-caption {
+        align-items: end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>ESP32 GPIO 可视化速查</h1>
+        <p>这个页面不是单纯把 GPIO 列成表，而是把“推荐脚、采样脚、启动相关脚、Flash 占用脚”直接映射到一块开发板示意图上。你可以按名字搜、按类别筛，也可以直接按场景看哪些脚更合适。</p>
+        <p>建议先从 GPIO18、GPIO21、GPIO34 开始，再去对比 GPIO2、GPIO12、GPIO6。这样最容易建立“哪些能放心用、哪些别先碰”的直觉。</p>
+        <div class="hero-note">点击板子上的引脚、右侧引脚卡片，或下方场景预设，右边详情会即时切换。选中一个场景后，推荐引脚会在板子和列表中同时高亮。</div>
+      </div>
+
+      <div class="hero-side">
+        <div class="hero-status">
+          <strong>当前焦点</strong>
+          <span id="hero-focus-title">GPIO18</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><strong>推荐实验脚</strong><span>GPIO18 19 21 22 23 25 26 27 32 33</span></div>
+          <div class="stat"><strong>输入专用</strong><span>GPIO34 35 36 39</span></div>
+          <div class="stat"><strong>启动相关</strong><span>GPIO0 2 5 12 15</span></div>
+          <div class="stat"><strong>Flash 占用</strong><span>GPIO6 7 8 9 10 11</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="control-grid">
+      <section class="panel">
+        <h2>查找与筛选</h2>
+        <div class="search-row">
+          <input id="search-input" class="search-input" type="search" placeholder="搜 GPIO 名称、用途、备注，例如 GPIO34 / ADC / 电池" />
+          <div class="search-actions">
+            <button id="clear-search" class="chip ghost" type="button">清空搜索</button>
+            <span>快捷键: <strong>/</strong> 聚焦搜索，<strong>Esc</strong> 清空或关闭原理图</span>
+          </div>
+          <div class="chip-row" id="filter-row"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>按场景看</h2>
+        <p>你不一定是为了背引脚表，很多时候只是想知道“做这个功能时先选哪几个脚”。直接点场景预设会更快。</p>
+        <div class="preset-card-grid" id="preset-grid"></div>
+      </section>
+    </section>
+
+    <section class="workspace">
+      <section class="details-card">
+        <div class="details-topline">
+          <span id="detail-kicker">当前引脚</span>
+          <span id="detail-category">SAFE</span>
+        </div>
+        <h2 class="focus-name" id="focus-name">GPIO18</h2>
+        <div class="badge-row" id="detail-badges"></div>
+        <div class="recommendation">
+          <strong>当前建议</strong>
+          <span id="recommendation-title">优先拿它做输出或总线实验。</span>
+          <p id="recommendation-text">如果你只是想先点灯、接 OLED、做 PWM 或验证一个外设，GPIO18 这类安全脚最省心。</p>
+        </div>
+        <div class="detail-block"><strong>一句话判断</strong><p id="detail-summary">GPIO18 是最典型的安全实验脚之一。</p></div>
+        <div class="detail-block"><strong>常见用途</strong><p id="detail-uses">LED、PWM、SPI SCLK、电机输出。</p></div>
+        <div class="detail-block"><strong>风险说明</strong><p id="detail-risk">普通实验里几乎可以优先想到它。</p></div>
+        <div class="detail-block"><strong>补充说明</strong><p id="detail-notes">你想点灯、控舵机、控 ESC，都可以优先试它。</p></div>
+        <div class="detail-block"><strong>当前场景推荐引脚</strong><p id="detail-scenario-pins">GPIO18、GPIO19、GPIO21、GPIO22、GPIO23</p></div>
+      </section>
+
+      <section class="board-card">
+        <div class="board-card-header">
+          <strong>开发板视图</strong>
+          <span id="board-status">显示全部引脚</span>
+        </div>
+        <div class="board-shell">
+          <div class="board-stage" id="board-stage">
+            <div class="board-wrap" id="board-wrap">
+              <div class="board">
+                <div class="usb"></div>
+                <div class="board-brand">ESP32 DEV BOARD<small>visual pin layout</small></div>
+                <div class="button-cluster left"><div class="tiny-button" data-label="EN"></div></div>
+                <div class="button-cluster right"><div class="tiny-button" data-label="BOOT"></div></div>
+                <div class="module"><img class="module-image" src="assets/esp32_modules.png" alt="Espressif ESP32 module icon" /></div>
+                <div class="module-caption">ESP32 Module</div>
+                <div class="silkscreen">clean teaching layout<br />left and right pins stay aligned</div>
+                <div class="pins left" id="left-pins"></div>
+                <div class="pins right" id="right-pins"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="catalog-card">
+        <div class="catalog-top"><h2>引脚列表</h2><span id="catalog-count">共 37 个引脚/电源位</span></div>
+        <p>列表和板子是联动的。你可以先在这里搜，再回到板子上看它所在位置。</p>
+        <div class="pin-list" id="pin-list"></div>
+      </section>
+    </section>
+
+    <section class="legend">
+      <span class="legend-item"><span class="swatch safe"></span> 推荐优先用</span>
+      <span class="legend-item"><span class="swatch adc"></span> ADC1 / 采样友好</span>
+      <span class="legend-item"><span class="swatch input"></span> 输入专用</span>
+      <span class="legend-item"><span class="swatch warn"></span> 启动相关，谨慎</span>
+      <span class="legend-item"><span class="swatch danger"></span> Flash / SDIO，不要乱动</span>
+      <span class="legend-item"><span class="swatch neutral"></span> 电源、串口或辅助脚</span>
+    </section>
+
+    <section class="info-grid">
+      <section class="panel">
+        <h2>你应该先记住什么</h2>
+        <p>如果你只是想尽快开始做实验，不需要一次记住所有 GPIO。先建立几条简单规则，后面查表才会快。</p>
+        <div class="tips-grid">
+          <div class="tip-card"><strong>绿色脚先上手</strong>这组最适合 LED、按键、I2C、SPI、PWM 原型，踩坑最少。</div>
+          <div class="tip-card"><strong>蓝色和紫色适合采样</strong>特别是 GPIO34 / 35，做电池电压检测或模拟输入很舒服，但不能拿去输出。</div>
+          <div class="tip-card"><strong>橙色脚不是禁用，是别先用</strong>它们和启动配置有关，新手最容易因为外接电路影响上电和下载。</div>
+          <div class="tip-card"><strong>红色脚先当不存在</strong>这类脚通常连着板载 Flash，绝大多数项目里都不应该碰。</div>
+        </div>
+        <p class="footer-note">如果你后面想继续扩展，我可以再把这个页面升级成“无人机接线图版”，直接把 IMU、GPS、电机、电池采样映射到板子上。</p>
+      </section>
+
+      <section class="panel">
+        <h2>原理图参考</h2>
+        <p>这里直接引用工作区里的原理图图片。你可以一边看 GPIO 分类，一边对照芯片级连线、晶振、Flash、供电与默认引脚分配。</p>
+        <div class="schematic-shell">
+          <div class="schematic-toolbar">
+            <div>
+              <strong>默认显示缩略预览</strong>
+              <span>避免原理图一开始占满整块区域，需要时再展开看细节。</span>
+            </div>
+            <div class="schematic-actions">
+              <button id="open-schematic" class="chip" type="button">展开原图</button>
+            </div>
+          </div>
+          <div class="schematic-frame">
+            <div class="schematic-preview" id="schematic-preview" role="button" tabindex="0" aria-label="展开原理图查看大图">
+              <img class="schematic-image" src="assets/image.png" alt="ESP32 schematic reference" />
+              <div class="schematic-caption">
+                <div>
+                  <strong>ESP32 原理图预览</strong>
+                  <span>点击查看更大版本，适合对照 Flash、电源和默认串口。</span>
+                </div>
+                <span>点击放大</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="schematic-modal" id="schematic-modal" aria-hidden="true">
+    <div class="schematic-dialog" role="dialog" aria-modal="true" aria-labelledby="schematic-dialog-title">
+      <div class="schematic-dialog-top">
+        <div>
+          <strong id="schematic-dialog-title">ESP32 原理图</strong>
+          <span>按 Esc 关闭，横向滚动查看完整细节。</span>
+        </div>
+        <button id="close-schematic" class="chip" type="button">关闭</button>
+      </div>
+      <div class="schematic-dialog-frame">
+        <img class="schematic-dialog-image" src="assets/image.png" alt="ESP32 schematic full view" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pinData = [
+      { name: '3V3', side: 'left', type: 'neutral', tag: 'PWR', summary: '3.3V 电源输出脚，不是普通 GPIO。', uses: '给低功耗模块供电。', risk: '不要把它当成普通输入输出脚。', notes: '真正做功能控制要看 GPIO。', badges: ['电源脚', '非 GPIO'], search: 'power 3v3 supply' },
+      { name: 'EN', side: 'left', type: 'neutral', tag: 'CTRL', summary: '芯片使能脚，拉低通常会复位或关闭芯片。', uses: '复位控制。', risk: '不适合接普通外设。', notes: '调试时别误当成普通 IO。', badges: ['控制脚'], search: 'enable reset control' },
+      { name: 'GPIO36', side: 'left', type: 'input adc', tag: 'ADC1', summary: 'GPIO36 是输入专用脚，同时属于 ADC1。', uses: '传感器输入、模拟采样。', risk: '只能输入，不能输出。', notes: '做电压检测、模拟输入很合适。', badges: ['输入专用', 'ADC1'], search: 'adc1 input sensor battery analog' },
+      { name: 'GPIO39', side: 'left', type: 'input adc', tag: 'ADC1', summary: 'GPIO39 和 GPIO36 类似，也是输入专用 ADC1。', uses: '模拟采样、外部数字信号输入。', risk: '不要接 LED、蜂鸣器、ESC。', notes: '适合纯输入场景。', badges: ['输入专用', 'ADC1'], search: 'adc1 input analog' },
+      { name: 'GPIO34', side: 'left', type: 'input adc', tag: 'ADC1', summary: 'GPIO34 是很适合做电池电压采样的输入专用脚。', uses: '电池分压采样、模拟输入。', risk: '不能做输出。', notes: '无人机或机器人项目里常拿来监测电压。', badges: ['输入专用', 'ADC1', '采样推荐'], search: 'battery adc1 analog voltage' },
+      { name: 'GPIO35', side: 'left', type: 'input adc', tag: 'ADC1', summary: 'GPIO35 也是输入专用，并且适合做稳定采样。', uses: '模拟传感器、电池检测。', risk: '不能输出 PWM 或点灯。', notes: '如果只需要输入，它比很多双向脚更省心。', badges: ['输入专用', 'ADC1', '采样推荐'], search: 'adc1 input analog sensor battery' },
+      { name: 'GPIO32', side: 'left', type: 'safe adc', tag: 'SAFE', summary: 'GPIO32 是比较安全的通用脚，也可做 ADC1。', uses: 'ADC、按键、中断、PWM。', risk: '相对安全，适合入门。', notes: '既能采样也能做普通输出，很灵活。', badges: ['推荐', 'ADC1', '多用途'], search: 'safe adc1 pwm button interrupt' },
+      { name: 'GPIO33', side: 'left', type: 'safe adc', tag: 'SAFE', summary: 'GPIO33 和 GPIO32 一样，属于非常常用的安全脚。', uses: 'PWM、普通 IO、ADC1。', risk: '普通实验里较少踩坑。', notes: '接中断、舵机、按钮都很常见。', badges: ['推荐', 'ADC1', '多用途'], search: 'safe adc1 pwm io button interrupt' },
+      { name: 'GPIO25', side: 'left', type: 'safe', tag: 'SAFE', summary: 'GPIO25 是推荐优先使用的通用输出脚。', uses: 'PWM、LED、DAC、电机控制。', risk: '适合做原型验证。', notes: '还可以做 DAC1。', badges: ['推荐', 'DAC1'], search: 'safe pwm led dac motor' },
+      { name: 'GPIO26', side: 'left', type: 'safe', tag: 'SAFE', summary: 'GPIO26 是常见的安全通用脚，也支持 DAC。', uses: 'PWM、DAC2、普通输出。', risk: '常规实验比较稳妥。', notes: '很适合舵机、蜂鸣器、电机原型。', badges: ['推荐', 'DAC2'], search: 'safe pwm dac servo buzzer motor' },
+      { name: 'GPIO27', side: 'left', type: 'safe', tag: 'SAFE', summary: 'GPIO27 常用于中断、CS、普通输出。', uses: '传感器中断、SPI 片选、PWM。', risk: '比启动脚更适合接关键外设。', notes: '无人机 IMU 中断脚常放这里。', badges: ['推荐', '中断友好'], search: 'safe interrupt cs spi imu' },
+      { name: 'GPIO14', side: 'left', type: 'neutral', tag: 'OK', summary: 'GPIO14 可用，但不是文档里优先推荐的首选实验脚。', uses: 'SPI、普通 IO。', risk: '可用性取决于你的板卡和外设分配。', notes: '如果前面那批安全脚不够，再考虑它。', badges: ['可用'], search: 'gpio14 spi io' },
+      { name: 'GPIO12', side: 'left', type: 'warn', tag: 'BOOT', summary: 'GPIO12 是典型启动相关脚，接错很容易启动异常。', uses: '特殊场景下可用。', risk: '会影响 VDD_SDIO 配置，不建议新手优先使用。', notes: '如果板子上电异常，这只脚必须优先排查。', badges: ['启动相关', '谨慎'], search: 'boot strap startup caution vdd_sdio' },
+      { name: 'GND', side: 'left', type: 'neutral', tag: 'PWR', summary: '地线。', uses: '所有外设共地。', risk: '不是 GPIO。', notes: '任何外设都别忘了共地。', badges: ['电源脚'], search: 'ground gnd power' },
+      { name: 'VIN', side: 'right', type: 'neutral', tag: 'PWR', summary: '板卡输入电源脚，不是普通 GPIO。', uses: '给开发板供电。', risk: '不要当 IO 控制。', notes: '具体输入电压看你板卡规格。', badges: ['电源脚'], search: 'vin power input' },
+      { name: 'GND', side: 'right', type: 'neutral', tag: 'PWR', summary: '地线。', uses: '外设共地。', risk: '非 GPIO。', notes: '接模块时这是最容易漏掉的一根。', badges: ['电源脚'], search: 'ground gnd power' },
+      { name: 'GPIO13', side: 'right', type: 'neutral', tag: 'OK', summary: 'GPIO13 一般可用，但优先级低于常见安全脚。', uses: '普通 IO、SPI。', risk: '没有 18/19/21/22 那么省心。', notes: '有余量时再分配给它。', badges: ['可用'], search: 'gpio13 io spi' },
+      { name: 'GPIO9', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO9 通常属于 Flash / SDIO 相关脚。', uses: '板载 Flash 通信。', risk: '不要拿来接你的模块。', notes: '新手阶段直接当禁区。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO10', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO10 通常由板载 Flash 占用。', uses: 'Flash 内部连接。', risk: '改它很容易导致整板不可用。', notes: '不做底层硬件时直接避开。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO11', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO11 同样通常不作为用户普通 GPIO 使用。', uses: 'Flash / SDIO。', risk: '不要拿它做 LED、串口或传感器。', notes: '这类脚在大多数开发板上都不该碰。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO6', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO6 是 Flash 相关脚。', uses: '板载存储通信。', risk: '动了可能直接开不了机。', notes: '当成红区。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO7', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO7 也是 Flash / SDIO 相关脚。', uses: '板载 Flash。', risk: '不适合用户外设。', notes: '开发板项目里通常不用。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO8', side: 'right', type: 'danger', tag: 'FLASH', summary: 'GPIO8 一般也应当视为禁区。', uses: '板载 Flash。', risk: '不建议程序里重新定义用途。', notes: '和 6~11 同组一起避开。', badges: ['Flash 占用', '禁用'], search: 'flash sdio forbidden' },
+      { name: 'GPIO15', side: 'right', type: 'warn', tag: 'BOOT', summary: 'GPIO15 参与启动相关配置。', uses: '特定场景可用。', risk: '外接电路不当会影响启动行为。', notes: '不是完全不能用，但不适合先手实验。', badges: ['启动相关', '谨慎'], search: 'boot strap startup caution' },
+      { name: 'GPIO2', side: 'right', type: 'warn', tag: 'BOOT', summary: 'GPIO2 是很多 ESP32 板子最容易踩坑的启动脚之一。', uses: '某些开发板拿它接板载 LED。', risk: '上电时电平要求敏感，外设容易影响启动。', notes: '这也是为什么示例代码常写 LED_BUILTIN，而不是直接写死某个数字。', badges: ['启动相关', '板载 LED 常见脚'], search: 'boot built-in led startup caution' },
+      { name: 'GPIO0', side: 'right', type: 'warn', tag: 'BOOT', summary: 'GPIO0 拉低时，ESP32 往往进入下载模式。', uses: '下载模式控制。', risk: '外设若把它拉低，会导致程序烧录和启动异常。', notes: '初学阶段尽量不要优先拿它做按钮或输出。', badges: ['启动相关', '下载模式相关'], search: 'boot download mode startup caution' },
+      { name: 'GPIO4', side: 'right', type: 'neutral', tag: 'OK', summary: 'GPIO4 通常可用，但不在第一梯队推荐列表。', uses: '普通 IO、ADC2。', risk: '如果项目会开 Wi-Fi，模拟采样不优先选 ADC2。', notes: '先把 ADC1 用满再考虑它。', badges: ['可用', 'ADC2'], search: 'gpio4 adc2 io wifi' },
+      { name: 'GPIO16', side: 'right', type: 'neutral', tag: 'UART', summary: 'GPIO16 常用作额外串口。', uses: 'GPS、外设 UART RX/TX。', risk: '注意和你板卡上的默认占用关系。', notes: '做接收机或 GPS 串口很常见。', badges: ['UART 常用'], search: 'uart gps serial' },
+      { name: 'GPIO17', side: 'right', type: 'neutral', tag: 'UART', summary: 'GPIO17 常与 GPIO16 配对做 UART。', uses: 'GPS、接收机、遥测串口。', risk: '具体还要看板卡是否占用。', notes: '业务串口和调试串口分开会更省心。', badges: ['UART 常用'], search: 'uart gps serial telemetry' },
+      { name: 'GPIO5', side: 'right', type: 'warn', tag: 'BOOT', summary: 'GPIO5 可做 SPI CS，但它是启动相关脚。', uses: 'VSPI CS。', risk: '新手如果直接拿它接容易改变上电电平的模块，可能出问题。', notes: '如果只是为了 SPI 片选，优先考虑 GPIO27、32、33。', badges: ['启动相关', 'SPI 可用但谨慎'], search: 'boot spi cs caution' },
+      { name: 'GPIO18', side: 'right', type: 'safe', tag: 'SAFE', summary: 'GPIO18 是最典型的安全实验脚之一。', uses: 'LED、PWM、SPI SCLK、电机输出。', risk: '普通实验里几乎可以优先想到它。', notes: '你想点灯、控舵机、控 ESC，都可以优先试它。', badges: ['推荐', 'SPI SCLK'], search: 'safe led pwm spi motor' },
+      { name: 'GPIO19', side: 'right', type: 'safe', tag: 'SAFE', summary: 'GPIO19 是常见的安全通用脚。', uses: '输入、输出、SPI MISO、PWM。', risk: '大多数原型里都比较稳。', notes: '和 GPIO18 经常配对使用。', badges: ['推荐', 'SPI MISO'], search: 'safe pwm spi input output' },
+      { name: 'GPIO21', side: 'right', type: 'safe', tag: 'SAFE', summary: 'GPIO21 是最常见 I2C SDA 候选脚。', uses: 'I2C SDA、普通输入输出。', risk: '对入门最友好的一类脚。', notes: '做 OLED、IMU、气压计时经常会用到。', badges: ['推荐', 'I2C SDA'], search: 'safe i2c sda oled imu' },
+      { name: 'GPIO22', side: 'right', type: 'safe', tag: 'SAFE', summary: 'GPIO22 常作为 I2C SCL。', uses: 'I2C SCL、普通输出、PWM。', risk: '和 GPIO21 一起非常适合做入门总线实验。', notes: '如果你接 I2C 模块，先从 21/22 开始。', badges: ['推荐', 'I2C SCL'], search: 'safe i2c scl oled imu' },
+      { name: 'GPIO23', side: 'right', type: 'safe', tag: 'SAFE', summary: 'GPIO23 是常见 SPI MOSI 脚，也可做普通输出。', uses: 'SPI MOSI、LED、PWM。', risk: '通常比启动脚更适合接关键控制信号。', notes: '做显示屏、传感器 SPI 都常见。', badges: ['推荐', 'SPI MOSI'], search: 'safe spi mosi led pwm' },
+      { name: 'GPIO1', side: 'right', type: 'neutral', tag: 'UART0', summary: 'GPIO1 是默认串口 TX。', uses: '串口日志输出、下载。', risk: '接外设会影响调试打印。', notes: '建议保留给调试串口。', badges: ['调试串口', 'U0TXD'], search: 'uart0 tx debug download' },
+      { name: 'GPIO3', side: 'right', type: 'neutral', tag: 'UART0', summary: 'GPIO3 是默认串口 RX。', uses: '下载、串口接收。', risk: '接错外设会影响下载。', notes: '调试阶段尽量别占用。', badges: ['调试串口', 'U0RXD'], search: 'uart0 rx debug download' }
+    ];
+
+    const filters = [
+      { id: 'all', label: '全部', matcher: () => true },
+      { id: 'safe', label: '推荐优先用', matcher: (pin) => pin.type.includes('safe') },
+      { id: 'adc', label: 'ADC1 / 采样', matcher: (pin) => pin.type.includes('adc') },
+      { id: 'input', label: '输入专用', matcher: (pin) => pin.type.includes('input') },
+      { id: 'warn', label: '启动相关', matcher: (pin) => pin.type.includes('warn') },
+      { id: 'danger', label: 'Flash 禁区', matcher: (pin) => pin.type.includes('danger') },
+      { id: 'uart', label: '串口相关', matcher: (pin) => pin.tag.includes('UART') || pin.search.includes('uart') }
+    ];
+
+    const presets = [
+      { id: 'basic', title: '点灯 / 按键 / PWM', description: '先学最基础 GPIO，优先选安全通用脚。', pins: ['GPIO18', 'GPIO19', 'GPIO21', 'GPIO22', 'GPIO23', 'GPIO25', 'GPIO26', 'GPIO27', 'GPIO32', 'GPIO33'], focus: 'GPIO18', recommendationTitle: '先从安全通用脚下手。', recommendationText: '这组脚最适合建立 GPIO 输入输出直觉。先点灯、再读按键、再做 PWM，排错成本最低。' },
+      { id: 'battery', title: '电池电压采样', description: '做分压检测时，优先 ADC1 输入专用脚。', pins: ['GPIO34', 'GPIO35', 'GPIO32', 'GPIO33', 'GPIO36', 'GPIO39'], focus: 'GPIO34', recommendationTitle: '采样优先选 ADC1。', recommendationText: '如果项目会开 Wi-Fi，优先用 ADC1 组。GPIO34 / 35 尤其适合纯采样，因为它们本来就不能输出。' },
+      { id: 'motor', title: '电机 / 舵机输出', description: '做 PWM、电机、舵机控制时优先选普通安全输出脚。', pins: ['GPIO18', 'GPIO19', 'GPIO21', 'GPIO22', 'GPIO23', 'GPIO25', 'GPIO26', 'GPIO27'], focus: 'GPIO25', recommendationTitle: '输出别先碰启动脚。', recommendationText: '电机、舵机、蜂鸣器、ESC 这类输出最好避开 GPIO0、2、5、12、15，优先选绿色脚。' },
+      { id: 'i2c', title: 'OLED / IMU / I2C', description: '社区最常见默认组合就是 21 / 22。', pins: ['GPIO21', 'GPIO22', 'GPIO27', 'GPIO32', 'GPIO33'], focus: 'GPIO21', recommendationTitle: '总线先走默认脚。', recommendationText: 'I2C 虽然可以换脚，但入门时先用 GPIO21/22 最省心，资料也最多。IMU 中断脚再放 27 / 32 / 33。' },
+      { id: 'debug', title: '调试串口 / GPS', description: '调试串口和业务串口分开，排错会轻松很多。', pins: ['GPIO1', 'GPIO3', 'GPIO16', 'GPIO17'], focus: 'GPIO16', recommendationTitle: '调试串口和业务串口分开。', recommendationText: 'GPIO1 / 3 留给下载和日志，GPS 或接收机优先走 GPIO16 / 17 这类额外串口脚。' }
+    ];
+
+    const state = { activeFilter: 'all', search: '', selectedPin: 'GPIO18', activePreset: 'basic' };
+
+    const leftPinsEl = document.getElementById('left-pins');
+    const rightPinsEl = document.getElementById('right-pins');
+    const filterRowEl = document.getElementById('filter-row');
+    const presetGridEl = document.getElementById('preset-grid');
+    const pinListEl = document.getElementById('pin-list');
+    const searchInputEl = document.getElementById('search-input');
+    const clearSearchEl = document.getElementById('clear-search');
+    const boardStageEl = document.getElementById('board-stage');
+    const boardWrapEl = document.getElementById('board-wrap');
+    const heroFocusTitleEl = document.getElementById('hero-focus-title');
+    const detailKickerEl = document.getElementById('detail-kicker');
+    const detailCategoryEl = document.getElementById('detail-category');
+    const focusNameEl = document.getElementById('focus-name');
+    const detailBadgesEl = document.getElementById('detail-badges');
+    const detailSummaryEl = document.getElementById('detail-summary');
+    const detailUsesEl = document.getElementById('detail-uses');
+    const detailRiskEl = document.getElementById('detail-risk');
+    const detailNotesEl = document.getElementById('detail-notes');
+    const detailScenarioPinsEl = document.getElementById('detail-scenario-pins');
+    const recommendationTitleEl = document.getElementById('recommendation-title');
+    const recommendationTextEl = document.getElementById('recommendation-text');
+    const boardStatusEl = document.getElementById('board-status');
+    const catalogCountEl = document.getElementById('catalog-count');
+    const schematicPreviewEl = document.getElementById('schematic-preview');
+    const openSchematicEl = document.getElementById('open-schematic');
+    const closeSchematicEl = document.getElementById('close-schematic');
+    const schematicModalEl = document.getElementById('schematic-modal');
+
+    function currentPreset() {
+      return presets.find((preset) => preset.id === state.activePreset) || presets[0];
+    }
+
+    function currentPin() {
+      return pinData.find((pin) => pin.name === state.selectedPin) || pinData[0];
+    }
+
+    function pinMatchesSearch(pin) {
+      if (!state.search.trim()) return true;
+      const query = state.search.trim().toLowerCase();
+      const haystack = [pin.name, pin.summary, pin.uses, pin.risk, pin.notes, pin.search, pin.badges.join(' ')].join(' ').toLowerCase();
+      return haystack.includes(query);
+    }
+
+    function pinMatchesFilter(pin) {
+      const filter = filters.find((item) => item.id === state.activeFilter) || filters[0];
+      return filter.matcher(pin);
+    }
+
+    function filteredPins() {
+      return pinData.filter((pin) => pinMatchesSearch(pin) && pinMatchesFilter(pin));
+    }
+
+    function categoryLabel(pin) {
+      if (pin.type.includes('danger')) return 'FLASH / 禁用';
+      if (pin.type.includes('warn')) return '启动相关';
+      if (pin.type.includes('input')) return '输入专用';
+      if (pin.type.includes('adc')) return 'ADC / 采样';
+      if (pin.type.includes('safe')) return '安全通用';
+      return '辅助 / 其他';
+    }
+
+    function isRecommended(pin) {
+      return currentPreset().pins.includes(pin.name);
+    }
+
+    function genericRecommendation(pin) {
+      if (pin.type.includes('danger')) {
+        return {
+          title: '这类脚先不要碰。',
+          text: '它通常和板载 Flash / SDIO 相关。除非你非常明确自己在做什么，否则不要拿它接 LED、传感器或串口。'
+        };
+      }
+
+      if (pin.type.includes('warn')) {
+        return {
+          title: '能用，但别作为第一选择。',
+          text: '它属于启动相关脚。新手阶段如果把外设直接挂上去，最容易遇到上电异常、下载失败或日志混乱。'
+        };
+      }
+
+      if (pin.type.includes('input')) {
+        return {
+          title: '适合纯输入或采样。',
+          text: '这类脚很适合电压采样、模拟输入和只读信号，但不要期待它去输出高低电平。'
+        };
+      }
+
+      if (pin.type.includes('adc')) {
+        return {
+          title: '这是很友好的采样脚。',
+          text: '如果你要读电池电压、模拟传感器、旋钮或电位器，这类 ADC1 脚通常比随便找一只 GPIO 更稳。'
+        };
+      }
+
+      if (pin.type.includes('safe')) {
+        return {
+          title: '优先拿它做基础实验。',
+          text: '点灯、按键、PWM、I2C、SPI、舵机、电机原型，这类安全通用脚通常都是最好上手的第一选择。'
+        };
+      }
+
+      return {
+        title: '先确认它的默认用途。',
+        text: '这类脚不是绝对不能用，但常常和电源、串口、控制或板卡默认功能有关，接入外设前先确认角色。'
+      };
+    }
+
+    function renderFilters() {
+      filterRowEl.innerHTML = '';
+      filters.forEach((filter) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `chip${state.activeFilter === filter.id ? ' active' : ''}`;
+        button.textContent = filter.label;
+        button.addEventListener('click', () => {
+          state.activeFilter = filter.id;
+          renderAll();
+        });
+        filterRowEl.appendChild(button);
+      });
+    }
+
+    function renderPresets() {
+      presetGridEl.innerHTML = '';
+      presets.forEach((preset) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `preset-card${state.activePreset === preset.id ? ' active' : ''}`;
+        card.innerHTML = `<strong>${preset.title}</strong><span>${preset.description}</span>`;
+        card.addEventListener('click', () => {
+          state.activePreset = preset.id;
+          state.selectedPin = preset.focus;
+          renderAll({ scrollCatalog: true });
+        });
+        presetGridEl.appendChild(card);
+      });
+    }
+
+    function createBoardPin(pin) {
+      const button = document.createElement('button');
+      const visible = pinMatchesSearch(pin) && pinMatchesFilter(pin);
+      button.type = 'button';
+      button.className = `pin ${pin.type.split(' ')[0]}${state.selectedPin === pin.name ? ' active' : ''}${isRecommended(pin) ? ' recommended' : ''}${visible ? '' : ' dimmed'}`;
+      button.dataset.tag = pin.tag;
+      button.textContent = pin.name;
+      button.title = pin.summary;
+      button.addEventListener('click', () => {
+        state.selectedPin = pin.name;
+        renderAll({ scrollCatalog: true });
+      });
+      return button;
+    }
+
+    function renderBoardPins() {
+      leftPinsEl.innerHTML = '';
+      rightPinsEl.innerHTML = '';
+      pinData.forEach((pin) => {
+        const element = createBoardPin(pin);
+        if (pin.side === 'left') leftPinsEl.appendChild(element);
+        else rightPinsEl.appendChild(element);
+      });
+    }
+
+    function renderCatalog() {
+      const visiblePins = filteredPins();
+      pinListEl.innerHTML = '';
+      catalogCountEl.textContent = `当前显示 ${visiblePins.length} / ${pinData.length}`;
+      visiblePins.forEach((pin) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `pin-card${state.selectedPin === pin.name ? ' active' : ''}`;
+        card.dataset.pin = pin.name;
+        card.innerHTML = `<div class="pin-card-head"><strong>${pin.name}</strong><span>${categoryLabel(pin)}</span></div><p>${pin.summary}</p><div class="pin-card-tags"></div>`;
+        const tagsEl = card.querySelector('.pin-card-tags');
+        pin.badges.forEach((badge) => {
+          const badgeEl = document.createElement('span');
+          badgeEl.className = `badge ${pin.type.split(' ')[0]}`;
+          badgeEl.textContent = badge;
+          tagsEl.appendChild(badgeEl);
+        });
+        card.addEventListener('click', () => {
+          state.selectedPin = pin.name;
+          renderAll();
+        });
+        pinListEl.appendChild(card);
+      });
+    }
+
+    function renderDetails() {
+      const pin = currentPin();
+      const preset = currentPreset();
+      const pinInPreset = preset.pins.includes(pin.name);
+      const recommendation = pinInPreset ? {
+        title: preset.recommendationTitle,
+        text: preset.recommendationText
+      } : genericRecommendation(pin);
+
+      heroFocusTitleEl.textContent = pinInPreset ? `${pin.name} · ${preset.title}` : `${pin.name} · 独立查看`;
+      detailKickerEl.textContent = pinInPreset ? preset.title : '当前引脚';
+      detailCategoryEl.textContent = categoryLabel(pin);
+      focusNameEl.textContent = pin.name;
+      detailSummaryEl.textContent = pin.summary;
+      detailUsesEl.textContent = pin.uses;
+      detailRiskEl.textContent = pin.risk;
+      detailNotesEl.textContent = pin.notes;
+      detailScenarioPinsEl.textContent = preset.pins.join('、');
+      recommendationTitleEl.textContent = recommendation.title;
+      recommendationTextEl.textContent = recommendation.text;
+      detailBadgesEl.innerHTML = '';
+      pin.badges.forEach((badge) => {
+        const badgeEl = document.createElement('span');
+        badgeEl.className = `badge ${pin.type.split(' ')[0]}`;
+        badgeEl.textContent = badge;
+        detailBadgesEl.appendChild(badgeEl);
+      });
+    }
+
+    function renderStatus() {
+      const visiblePins = filteredPins();
+      const filterLabel = filters.find((filter) => filter.id === state.activeFilter)?.label || '全部';
+      boardStatusEl.textContent = `${filterLabel} · ${visiblePins.length} 个可见引脚`;
+    }
+
+    function ensureSelectedPinVisible() {
+      const visiblePins = filteredPins();
+      if (!visiblePins.some((pin) => pin.name === state.selectedPin)) {
+        const presetPin = currentPreset().pins.find((pinName) => visiblePins.some((pin) => pin.name === pinName));
+        state.selectedPin = presetPin || visiblePins[0]?.name || pinData[0].name;
+      }
+    }
+
+    function fitBoard() {
+      const rootStyles = getComputedStyle(document.documentElement);
+      const boardWidth = Number.parseFloat(rootStyles.getPropertyValue('--board-width'));
+      const boardHeight = Number.parseFloat(rootStyles.getPropertyValue('--board-height'));
+      const displayWidth = Number.parseFloat(rootStyles.getPropertyValue('--board-display-width'));
+      const availableWidth = Math.max(Math.min(boardStageEl.clientWidth, displayWidth), 280);
+      const scale = availableWidth / boardWidth;
+      boardWrapEl.style.setProperty('--board-scale', scale.toFixed(4));
+      boardWrapEl.style.width = `${boardWidth * scale}px`;
+      boardWrapEl.style.height = `${boardHeight * scale}px`;
+    }
+
+    function scrollSelectedCardIntoView() {
+      const activeCard = pinListEl.querySelector(`.pin-card[data-pin="${state.selectedPin}"]`);
+      if (activeCard) {
+        activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    function openSchematicModal() {
+      schematicModalEl.classList.add('open');
+      schematicModalEl.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeSchematicModal() {
+      schematicModalEl.classList.remove('open');
+      schematicModalEl.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    function renderAll(options = {}) {
+      ensureSelectedPinVisible();
+      renderFilters();
+      renderPresets();
+      renderBoardPins();
+      renderCatalog();
+      renderDetails();
+      renderStatus();
+      fitBoard();
+      if (options.scrollCatalog) {
+        requestAnimationFrame(scrollSelectedCardIntoView);
+      }
+    }
+
+    searchInputEl.addEventListener('input', (event) => {
+      state.search = event.target.value;
+      renderAll();
+    });
+
+    searchInputEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        const firstVisiblePin = filteredPins()[0];
+        if (firstVisiblePin) {
+          state.selectedPin = firstVisiblePin.name;
+          renderAll({ scrollCatalog: true });
+        }
+      }
+    });
+
+    clearSearchEl.addEventListener('click', () => {
+      state.search = '';
+      searchInputEl.value = '';
+      renderAll();
+      searchInputEl.focus();
+    });
+
+    openSchematicEl.addEventListener('click', openSchematicModal);
+    closeSchematicEl.addEventListener('click', closeSchematicModal);
+    schematicPreviewEl.addEventListener('click', openSchematicModal);
+    schematicPreviewEl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openSchematicModal();
+      }
+    });
+
+    schematicModalEl.addEventListener('click', (event) => {
+      if (event.target === schematicModalEl) {
+        closeSchematicModal();
+      }
+    });
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === '/') {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+          event.preventDefault();
+          searchInputEl.focus();
+        }
+      }
+
+      if (event.key === 'Escape') {
+        if (schematicModalEl.classList.contains('open')) {
+          closeSchematicModal();
+        } else if (state.search) {
+          state.search = '';
+          searchInputEl.value = '';
+          renderAll();
+        }
+      }
+    });
+
+    window.addEventListener('resize', fitBoard);
+    renderAll();
+  </script>
+</body>
+</html>
