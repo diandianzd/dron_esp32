@@ -30,19 +30,20 @@ void onDataSent(const uint8_t *macAddr, esp_now_send_status_t status) {
 
 LightControlPacket buildPacket(unsigned long nowMs) {
   LightControlPacket packet = {};
-  float seconds = nowMs / 1000.0f;
 
   packet.sequence = ++packetSequence;
-  packet.ledOn = ((nowMs / 500) % 2) ? 1 : 0;
-  packet.wave = 50.0f + 30.0f * sinf(seconds * 2.0f);
-  packet.ramp = (nowMs / 50) % 100;
+  packet.ledOn = 1;
+  packet.wave = 0.0f;
+  packet.ramp = 0;
   packet.uptimeMs = nowMs;
-  // When LED is on, set motor throttle (0-100)
-  uint8_t throttle = packet.ledOn ? static_cast<uint8_t>(packet.ramp) : 0;
-  if (throttle > app::kRemoteThrottleLimit) {
-    throttle = app::kRemoteThrottleLimit;
+
+  for (int i = 0; i < app::kEscCount; ++i) {
+    uint8_t throttle = app::kRemoteMotorThrottleTest[i];
+    if (throttle > app::kRemoteThrottleLimit) {
+      throttle = app::kRemoteThrottleLimit;
+    }
+    packet.motorThrottle[i] = throttle;
   }
-  packet.motorThrottle = throttle;
 
   return packet;
 }
@@ -84,8 +85,12 @@ void loopControlSender() {
   Serial.print(sendOk ? "ok" : "pending/fail");
   Serial.print(", wave=");
   Serial.print(packet.wave, 2);
-  Serial.print(", ramp=");
-  Serial.print(packet.ramp);
-  Serial.print(", throttle=");
-  Serial.println(packet.motorThrottle);
+  Serial.print(", m1=");
+  Serial.print(packet.motorThrottle[0]);
+  Serial.print(", m2=");
+  Serial.print(packet.motorThrottle[1]);
+  Serial.print(", m3=");
+  Serial.print(packet.motorThrottle[2]);
+  Serial.print(", m4=");
+  Serial.println(packet.motorThrottle[3]);
 }

@@ -26,14 +26,24 @@ uint32_t throttleToDuty(uint8_t throttle) {
   return pulseUs * maxDuty / periodUs;
 }
 
-void setAllMotors(uint8_t throttle) {
+void setMotor(int index, uint8_t throttle) {
   uint32_t duty = throttleToDuty(throttle);
-  for (int i = 0; i < app::kEscCount; i++) {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-    ledcWrite(app::kEscPins[i], duty);
+  ledcWrite(app::kEscPins[index], duty);
 #else
-    ledcWrite(i, duty);
+  ledcWrite(index, duty);
 #endif
+  }
+
+void setAllMotors(uint8_t throttle) {
+  for (int i = 0; i < app::kEscCount; i++) {
+    setMotor(i, throttle);
+  }
+}
+
+void setMotorThrottles(const uint8_t *throttles) {
+  for (int i = 0; i < app::kEscCount; i++) {
+    setMotor(i, throttles[i]);
   }
 }
 
@@ -52,7 +62,7 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
   lastPacketMs = millis();
   packetReceived = true;
   digitalWrite(app::kLedPin, lastPacket.ledOn ? HIGH : LOW);
-  setAllMotors(lastPacket.motorThrottle);
+  setMotorThrottles(lastPacket.motorThrottle);
 }
 }
 
@@ -91,10 +101,14 @@ void loopControlReceiver() {
     Serial.print(lastPacket.ledOn);
     Serial.print(", wave=");
     Serial.print(lastPacket.wave, 2);
-    Serial.print(", ramp=");
-    Serial.print(lastPacket.ramp);
-    Serial.print(", throttle=");
-    Serial.print(lastPacket.motorThrottle);
+    Serial.print(", m1=");
+    Serial.print(lastPacket.motorThrottle[0]);
+    Serial.print(", m2=");
+    Serial.print(lastPacket.motorThrottle[1]);
+    Serial.print(", m3=");
+    Serial.print(lastPacket.motorThrottle[2]);
+    Serial.print(", m4=");
+    Serial.print(lastPacket.motorThrottle[3]);
     Serial.print(", ageMs=");
     Serial.println(nowMs - lastPacketMs);
   }

@@ -25,4 +25,7 @@ static constexpr uint32_t kEscPulseMaxUs = 2000;  // 2000μs = full throttle
 
 // Sender-side throttle cap, 0-100
 static constexpr uint8_t kRemoteThrottleLimit = 70;
+
+// Fixed per-motor throttle test values, 0-100
+static constexpr uint8_t kRemoteMotorThrottleTest[kEscCount] = {35, 40, 45, 50};
 }

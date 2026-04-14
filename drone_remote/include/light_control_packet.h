@@ -8,5 +8,5 @@ typedef struct LightControlPacket {
   float wave;
   uint16_t ramp;
   uint32_t uptimeMs;
-  uint8_t motorThrottle;  // 0-100, mapped to ESC pulse width
+  uint8_t motorThrottle[4];  // 0-100 per motor, mapped to ESC pulse width
 } LightControlPacket;
