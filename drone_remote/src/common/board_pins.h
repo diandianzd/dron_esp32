@@ -22,4 +22,7 @@ static constexpr int kEscFreqHz = 50;         // 50Hz for standard ESC
 static constexpr int kEscResolution = 16;     // 16-bit resolution
 static constexpr uint32_t kEscPulseMinUs = 1000;  // 1000μs = idle
 static constexpr uint32_t kEscPulseMaxUs = 2000;  // 2000μs = full throttle
+
+// Sender-side throttle cap, 0-100
+static constexpr uint8_t kRemoteThrottleLimit = 20;
 }

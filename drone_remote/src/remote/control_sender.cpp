@@ -38,7 +38,11 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   packet.ramp = (nowMs / 50) % 100;
   packet.uptimeMs = nowMs;
   // When LED is on, set motor throttle (0-100)
-  packet.motorThrottle = packet.ledOn ? static_cast<uint8_t>(packet.ramp) : 0;
+  uint8_t throttle = packet.ledOn ? static_cast<uint8_t>(packet.ramp) : 0;
+  if (throttle > app::kRemoteThrottleLimit) {
+    throttle = app::kRemoteThrottleLimit;
+  }
+  packet.motorThrottle = throttle;
 
   return packet;
 }
