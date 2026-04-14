@@ -37,6 +37,8 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   packet.wave = 50.0f + 30.0f * sinf(seconds * 2.0f);
   packet.ramp = (nowMs / 50) % 100;
   packet.uptimeMs = nowMs;
+  // When LED is on, set motor throttle (0-100)
+  packet.motorThrottle = packet.ledOn ? static_cast<uint8_t>(packet.ramp) : 0;
 
   return packet;
 }
@@ -79,5 +81,7 @@ void loopControlSender() {
   Serial.print(", wave=");
   Serial.print(packet.wave, 2);
   Serial.print(", ramp=");
-  Serial.println(packet.ramp);
+  Serial.print(packet.ramp);
+  Serial.print(", throttle=");
+  Serial.println(packet.motorThrottle);
 }
