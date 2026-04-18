@@ -45,7 +45,9 @@ namespace attitude {
 static constexpr int8_t kPitchMixLimit = 18;
 static constexpr int8_t kRollMixLimit = 18;
 static constexpr int8_t kYawMixLimit = 12;
-static constexpr uint8_t kControlMinThrottle = 8;
+// Keep attitude closed-loop disabled while the craft is still on the ground,
+// otherwise the frame can shake because the controller is fighting friction.
+static constexpr uint8_t kControlMinThrottle = 32;
 static constexpr float kPitchTargetAngleMaxDeg = 18.0f;
 static constexpr float kRollTargetAngleMaxDeg = 18.0f;
 static constexpr float kPitchAngleKp = 0.85f;
