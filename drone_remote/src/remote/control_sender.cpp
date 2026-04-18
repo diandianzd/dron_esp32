@@ -1,6 +1,7 @@
 #include "remote/control_sender.h"
 
 #include <Arduino.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <esp_now.h>
 
@@ -17,6 +18,10 @@ namespace {
 unsigned long lastSendMs = 0;
 uint32_t packetSequence = 0;
 bool sendOk = false;
+Preferences preferences;
+
+constexpr const char *kPreferencesNamespace = "remote_ctl";
+constexpr const char *kPreferencesTrimKey = "motor_trim";
 
 struct DebouncedButtonState {
   int pin;
@@ -27,12 +32,14 @@ struct DebouncedButtonState {
 };
 
 struct AxisCenters {
+  int throttle;
   int yaw;
   int pitch;
   int roll;
 };
 
 AxisCenters axisCenters = {
+    app::kRemoteAdcCenter,
     app::kRemoteAdcCenter,
     app::kRemoteAdcCenter,
     app::kRemoteAdcCenter,
@@ -59,6 +66,30 @@ int clampInt(int value, int minValue, int maxValue) {
 
 int8_t clampTrim(int value) {
   return static_cast<int8_t>(clampInt(value, -app::kRemoteTrimLimit, app::kRemoteTrimLimit));
+}
+
+void sanitizeMotorTrimValues() {
+  for (int i = 0; i < app::kEscCount; ++i) {
+    motorTrim[i] = clampTrim(motorTrim[i]);
+  }
+}
+
+bool loadStoredTrim() {
+  size_t loadedBytes = preferences.getBytes(kPreferencesTrimKey, motorTrim, sizeof(motorTrim));
+  if (loadedBytes != sizeof(motorTrim)) {
+    for (int i = 0; i < app::kEscCount; ++i) {
+      motorTrim[i] = 0;
+    }
+    return false;
+  }
+
+  sanitizeMotorTrimValues();
+  return true;
+}
+
+void saveStoredTrim() {
+  sanitizeMotorTrimValues();
+  preferences.putBytes(kPreferencesTrimKey, motorTrim, sizeof(motorTrim));
 }
 
 int readAverageAnalog(int pin, int samples) {
@@ -102,13 +133,30 @@ uint8_t normalizeThrottleAxis(int rawValue, bool invert) {
   adjusted = clampInt(adjusted, app::kRemoteAdcMin, app::kRemoteAdcMax);
 
   int threshold = (app::kRemoteAdcMax - app::kRemoteAdcMin) * app::kRemoteThrottleDeadzonePercent / 100;
+  int calibratedCenter = clampInt(axisCenters.throttle, app::kRemoteAdcMin + threshold, app::kRemoteAdcMax);
+
   if (adjusted <= threshold) {
     return 0;
   }
 
-  int usable = (app::kRemoteAdcMax - threshold);
-  int normalized = (adjusted - threshold) * app::kRemoteThrottleLimit / usable;
-  return static_cast<uint8_t>(clampInt(normalized, 0, app::kRemoteThrottleLimit));
+  if (adjusted <= calibratedCenter) {
+    int lowerSpan = calibratedCenter - threshold;
+    if (lowerSpan <= 0) {
+      return app::kRemoteThrottleCenterValue;
+    }
+
+    int normalized = (adjusted - threshold) * app::kRemoteThrottleCenterValue / lowerSpan;
+    return static_cast<uint8_t>(clampInt(normalized, 0, app::kRemoteThrottleCenterValue));
+  }
+
+  int upperSpan = app::kRemoteAdcMax - calibratedCenter;
+  if (upperSpan <= 0) {
+    return app::kRemoteThrottleLimit;
+  }
+
+  int normalized = app::kRemoteThrottleCenterValue +
+      (adjusted - calibratedCenter) * (app::kRemoteThrottleLimit - app::kRemoteThrottleCenterValue) / upperSpan;
+  return static_cast<uint8_t>(clampInt(normalized, app::kRemoteThrottleCenterValue, app::kRemoteThrottleLimit));
 }
 
 bool readButtonPressed(int pin) {
@@ -131,11 +179,14 @@ void updateButton(DebouncedButtonState &button, unsigned long nowMs) {
 }
 
 void calibrateCenteredAxes() {
+  axisCenters.throttle = readAverageAnalog(app::kRemoteLeftStickYPin, app::kRemoteCenteredSamples);
   axisCenters.yaw = readAverageAnalog(app::kRemoteLeftStickXPin, app::kRemoteCenteredSamples);
   axisCenters.roll = readAverageAnalog(app::kRemoteRightStickXPin, app::kRemoteCenteredSamples);
   axisCenters.pitch = readAverageAnalog(app::kRemoteRightStickYPin, app::kRemoteCenteredSamples);
 
-  Serial.print("axis center yaw=");
+  Serial.print("axis center throttle=");
+  Serial.print(axisCenters.throttle);
+  Serial.print(", yaw=");
   Serial.print(axisCenters.yaw);
   Serial.print(", pitch=");
   Serial.print(axisCenters.pitch);
@@ -157,6 +208,8 @@ void applyTrimStep(int pitchStep, int rollStep) {
     motorTrim[2] = clampTrim(motorTrim[2] + rollStep);
     motorTrim[3] = clampTrim(motorTrim[3] - rollStep);
   }
+
+  saveStoredTrim();
 }
 
 void updateArmState() {
@@ -276,6 +329,21 @@ bool setupControlSender() {
   pinMode(app::kRemoteLeftStickYPin, INPUT);
   pinMode(app::kRemoteRightStickXPin, INPUT);
   pinMode(app::kRemoteRightStickYPin, INPUT);
+
+  preferences.begin(kPreferencesNamespace, false);
+  bool restoredTrim = loadStoredTrim();
+
+  Serial.print("stored trim ");
+  Serial.println(restoredTrim ? "loaded" : "initialized");
+  Serial.print("trim=[");
+  Serial.print(motorTrim[0]);
+  Serial.print(",");
+  Serial.print(motorTrim[1]);
+  Serial.print(",");
+  Serial.print(motorTrim[2]);
+  Serial.print(",");
+  Serial.print(motorTrim[3]);
+  Serial.println("]");
 
   calibrateCenteredAxes();
 

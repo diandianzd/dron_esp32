@@ -21,8 +21,8 @@ static constexpr int kRemoteTrimButtonPin = 26;    // hold for trim mode, active
 static constexpr bool kRemoteButtonsActiveLow = true;
 static constexpr bool kRemoteInvertThrottle = false;
 static constexpr bool kRemoteInvertYaw = true;
-static constexpr bool kRemoteInvertPitch = true;
-static constexpr bool kRemoteInvertRoll = false;
+static constexpr bool kRemoteInvertPitch = false;
+static constexpr bool kRemoteInvertRoll = true;
 
 static constexpr int kRemoteAdcMin = 0;
 static constexpr int kRemoteAdcMax = 4095;
@@ -30,6 +30,7 @@ static constexpr int kRemoteAdcCenter = 2048;
 static constexpr int kRemoteCenteredSamples = 32;
 static constexpr int kRemoteAxisDeadzonePercent = 8;
 static constexpr int kRemoteThrottleDeadzonePercent = 3;
+static constexpr uint8_t kRemoteThrottleCenterValue = 27;
 
 static constexpr unsigned long kRemoteButtonDebounceMs = 35;
 static constexpr unsigned long kRemoteTrimActivationMs = 800;
