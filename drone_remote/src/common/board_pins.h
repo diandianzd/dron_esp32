@@ -9,6 +9,40 @@
 namespace app {
 static constexpr int kLedPin = LED_BUILTIN;
 
+// -------- Remote control input pins --------
+// Use ADC1 pins so analog reads remain stable while Wi-Fi/ESP-NOW is active.
+static constexpr int kRemoteLeftStickXPin = 32;    // yaw
+static constexpr int kRemoteLeftStickYPin = 33;    // throttle
+static constexpr int kRemoteRightStickXPin = 34;   // roll / trim lateral
+static constexpr int kRemoteRightStickYPin = 35;   // pitch / trim longitudinal
+static constexpr int kRemoteArmButtonPin = 25;     // toggle arm/disarm, active LOW
+static constexpr int kRemoteTrimButtonPin = 26;    // hold for trim mode, active LOW
+
+static constexpr bool kRemoteButtonsActiveLow = true;
+static constexpr bool kRemoteInvertThrottle = false;
+static constexpr bool kRemoteInvertYaw = true;
+static constexpr bool kRemoteInvertPitch = true;
+static constexpr bool kRemoteInvertRoll = false;
+
+static constexpr int kRemoteAdcMin = 0;
+static constexpr int kRemoteAdcMax = 4095;
+static constexpr int kRemoteAdcCenter = 2048;
+static constexpr int kRemoteCenteredSamples = 32;
+static constexpr int kRemoteAxisDeadzonePercent = 8;
+static constexpr int kRemoteThrottleDeadzonePercent = 3;
+
+static constexpr unsigned long kRemoteButtonDebounceMs = 35;
+static constexpr unsigned long kRemoteTrimActivationMs = 800;
+static constexpr unsigned long kRemoteTrimRepeatMs = 120;
+static constexpr int8_t kRemoteTrimInputThresholdPercent = 35;
+static constexpr int8_t kRemoteTrimStep = 1;
+static constexpr int8_t kRemoteTrimLimit = 20;
+
+// Full-stick authority translated to motor throttle delta on receiver side.
+static constexpr int8_t kPitchMixLimit = 18;
+static constexpr int8_t kRollMixLimit = 18;
+static constexpr int8_t kYawMixLimit = 12;
+
 // ESC output pins for four motors
 static constexpr int kEscPin1 = 25;  // Motor 1 (front-left)
 static constexpr int kEscPin2 = 26;  // Motor 2 (front-right)
@@ -25,7 +59,4 @@ static constexpr uint32_t kEscPulseMaxUs = 2000;  // 2000μs = full throttle
 
 // Sender-side throttle cap, 0-100
 static constexpr uint8_t kRemoteThrottleLimit = 70;
-
-// Fixed per-motor throttle test values, 0-100
-static constexpr uint8_t kRemoteMotorThrottleTest[kEscCount] = {35, 40, 45, 50};
 }

@@ -26,6 +26,20 @@ uint32_t throttleToDuty(uint8_t throttle) {
   return pulseUs * maxDuty / periodUs;
 }
 
+int clampPercent(int value) {
+  if (value < 0) {
+    return 0;
+  }
+  if (value > 100) {
+    return 100;
+  }
+  return value;
+}
+
+int axisToThrottleDelta(int8_t input, int8_t limit) {
+  return static_cast<int>(input) * limit / 100;
+}
+
 void setMotor(int index, uint8_t throttle) {
   uint32_t duty = throttleToDuty(throttle);
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -47,6 +61,34 @@ void setMotorThrottles(const uint8_t *throttles) {
   }
 }
 
+void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
+  if (!packet.armed) {
+    for (int i = 0; i < app::kEscCount; ++i) {
+      output[i] = 0;
+    }
+    return;
+  }
+
+  int throttle = packet.throttle;
+  int pitch = axisToThrottleDelta(packet.pitch, app::kPitchMixLimit);
+  int roll = axisToThrottleDelta(packet.roll, app::kRollMixLimit);
+  int yaw = axisToThrottleDelta(packet.yaw, app::kYawMixLimit);
+
+  // X quad mix, motor order:
+  // 0 front-left, 1 front-right, 2 rear-left, 3 rear-right.
+  int mixed[app::kEscCount] = {
+      throttle - pitch + roll - yaw,
+      throttle - pitch - roll + yaw,
+      throttle + pitch + roll + yaw,
+      throttle + pitch - roll - yaw,
+  };
+
+  for (int i = 0; i < app::kEscCount; ++i) {
+    mixed[i] += packet.motorTrim[i];
+    output[i] = static_cast<uint8_t>(clampPercent(mixed[i]));
+  }
+}
+
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
 void onDataRecv(const esp_now_recv_info_t *info, const uint8_t *incomingData, int len) {
   (void)info;
@@ -61,8 +103,11 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
   memcpy(&lastPacket, incomingData, sizeof(lastPacket));
   lastPacketMs = millis();
   packetReceived = true;
-  digitalWrite(app::kLedPin, lastPacket.ledOn ? HIGH : LOW);
-  setMotorThrottles(lastPacket.motorThrottle);
+
+  uint8_t motorThrottle[app::kEscCount] = {0, 0, 0, 0};
+  mixPacketToMotors(lastPacket, motorThrottle);
+  digitalWrite(app::kLedPin, lastPacket.armed ? HIGH : LOW);
+  setMotorThrottles(motorThrottle);
 }
 }
 
@@ -95,20 +140,40 @@ void loopControlReceiver() {
     packetReceived = false;
     linkLostPrinted = false;
 
+    uint8_t motorThrottle[app::kEscCount] = {0, 0, 0, 0};
+    mixPacketToMotors(lastPacket, motorThrottle);
+
     Serial.print("recv seq=");
     Serial.print(lastPacket.sequence);
-    Serial.print(", led=");
-    Serial.print(lastPacket.ledOn);
-    Serial.print(", wave=");
-    Serial.print(lastPacket.wave, 2);
+    Serial.print(", armed=");
+    Serial.print(lastPacket.armed);
+    Serial.print(", trimMode=");
+    Serial.print(lastPacket.trimModeActive);
+    Serial.print(", throttle=");
+    Serial.print(lastPacket.throttle);
+    Serial.print(", yaw=");
+    Serial.print(lastPacket.yaw);
+    Serial.print(", pitch=");
+    Serial.print(lastPacket.pitch);
+    Serial.print(", roll=");
+    Serial.print(lastPacket.roll);
     Serial.print(", m1=");
-    Serial.print(lastPacket.motorThrottle[0]);
+    Serial.print(motorThrottle[0]);
     Serial.print(", m2=");
-    Serial.print(lastPacket.motorThrottle[1]);
+    Serial.print(motorThrottle[1]);
     Serial.print(", m3=");
-    Serial.print(lastPacket.motorThrottle[2]);
+    Serial.print(motorThrottle[2]);
     Serial.print(", m4=");
-    Serial.print(lastPacket.motorThrottle[3]);
+    Serial.print(motorThrottle[3]);
+    Serial.print(", trim=[");
+    Serial.print(lastPacket.motorTrim[0]);
+    Serial.print(",");
+    Serial.print(lastPacket.motorTrim[1]);
+    Serial.print(",");
+    Serial.print(lastPacket.motorTrim[2]);
+    Serial.print(",");
+    Serial.print(lastPacket.motorTrim[3]);
+    Serial.print("]");
     Serial.print(", ageMs=");
     Serial.println(nowMs - lastPacketMs);
   }

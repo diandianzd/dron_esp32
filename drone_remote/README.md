@@ -1,11 +1,20 @@
-# ESP-NOW 单工程示例
+# ESP32 四轴 ESP-NOW 遥控示例
 
-同一套源码可同时用于遥控端和被控端。
+同一套源码可同时用于遥控端和接收端。当前版本已经支持：
+
+- 双摇杆读取
+- `armed` 电机总使能开关
+- `throttle / yaw / pitch / roll` 四通道发送
+- 四轴 X 架构混控
+- 长按微调按钮后，使用右摇杆做四电机平衡偏置微调
+- 失联自动停机
 
 ## PlatformIO 环境
 
 - `remote`：发送端
 - `receiver`：接收端
+
+默认环境是 [platformio.ini](platformio.ini#L6) 的 `remote`。
 
 ## 烧录方式
 
@@ -21,6 +30,76 @@
 
 - `DEVICE_ROLE_REMOTE=1` -> 遥控端
 - `DEVICE_ROLE_REMOTE=0` -> 被控端
+
+## 推荐接线
+
+### 遥控端 ESP32
+
+为避免 Wi‑Fi 与 ADC2 冲突，4 路摇杆模拟量全部接 ADC1：
+
+- 左摇杆 X → GPIO32，表示 `yaw`
+- 左摇杆 Y → GPIO33，表示 `throttle`
+- 右摇杆 X → GPIO34，表示 `roll`
+- 右摇杆 Y → GPIO35，表示 `pitch`
+- 总使能按钮 → GPIO4
+- 微调按钮 → GPIO5
+
+按钮接法：
+
+- 按钮一端接 GPIO
+- 按钮另一端接 GND
+- 软件内部使用 `INPUT_PULLUP`
+- 所以“按下”是低电平
+
+摇杆供电：
+
+- `VCC` 接 `3V3`
+- `GND` 接 `GND`
+
+### 接收端 ESP32 / ESC
+
+- GPIO25 → 电机 1，前左
+- GPIO26 → 电机 2，前右
+- GPIO27 → 电机 3，后左
+- GPIO14 → 电机 4，后右
+
+## 控制语义
+
+- `armed`：电机是否允许输出
+- `throttle`：整体油门
+- `yaw`：原地转向
+- `pitch`：前后俯仰
+- `roll`：左右横滚
+
+默认摇杆模式为 `Mode 2`：
+
+- 左摇杆上下 = `throttle`
+- 左摇杆左右 = `yaw`
+- 右摇杆上下 = `pitch`
+- 右摇杆左右 = `roll`
+
+## 微调逻辑
+
+- 上电默认 `disarmed`
+- 短按总使能按钮：切换 `armed / disarmed`
+- 长按微调按钮约 800ms：进入微调状态
+- 微调状态下，右摇杆不再发送普通 `pitch / roll`
+- 改为调整四个电机的 `motorTrim`
+
+微调规则：
+
+- 右摇杆上 / 下：调整前后电机平衡
+- 右摇杆左 / 右：调整左右电机平衡
+- 松开微调按钮：退出微调状态
+- 微调值当前只保存在内存，重新上电会清零
+
+## 安全说明
+
+- 首次测试务必先拆桨
+- 先观察串口输出是否正常，再连接电机
+- 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `kRemoteInvertThrottle`、`kRemoteInvertYaw`、`kRemoteInvertPitch`、`kRemoteInvertRoll`
+- 如果偏航方向不对，通常需要调整接收端混控符号或电机旋转方向
+- 若遥控端断开超过 1 秒，接收端会自动停机
 
 ## 目录拆分
 
