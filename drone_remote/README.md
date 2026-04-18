@@ -64,6 +64,14 @@
 - GPIO27 → 电机 3，后左
 - GPIO14 → 电机 4，后右
 
+### 接收端 ESP32 / MPU6050
+
+- MPU6050 `VCC` → ESP32 `3V3`
+- MPU6050 `GND` → ESP32 `GND`
+- MPU6050 `SCL` → ESP32 `GPIO22`
+- MPU6050 `SDA` → ESP32 `GPIO21`
+- MPU6050 `INT` → 当前可不接
+
 ## 控制语义
 
 - `armed`：电机是否允许输出
@@ -98,6 +106,7 @@
 
 - 首次测试务必先拆桨
 - 先观察串口输出是否正常，再连接电机
+- 给接收端上电并完成 MPU6050 校准时，请保持机体静止
 - 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `kRemoteInvertThrottle`、`kRemoteInvertYaw`、`kRemoteInvertPitch`、`kRemoteInvertRoll`
 - 如果偏航方向不对，通常需要调整接收端混控符号或电机旋转方向
 - 若遥控端断开超过 1 秒，接收端会自动停机

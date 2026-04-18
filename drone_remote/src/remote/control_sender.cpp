@@ -279,13 +279,8 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
   Serial.println(motorTrim[3]);
 }
 
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
-void onDataSent(const wifi_tx_info_t *info, esp_now_send_status_t status) {
-  (void)info;
-#else
 void onDataSent(const uint8_t *macAddr, esp_now_send_status_t status) {
   (void)macAddr;
-#endif
   sendOk = (status == ESP_NOW_SEND_SUCCESS);
 }
 

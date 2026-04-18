@@ -44,12 +44,25 @@ static constexpr int8_t kPitchMixLimit = 18;
 static constexpr int8_t kRollMixLimit = 18;
 static constexpr int8_t kYawMixLimit = 12;
 
+// Receiver-side MPU6050 I2C pins and attitude settings.
+static constexpr int kImuSdaPin = 21;
+static constexpr int kImuSclPin = 22;
+static constexpr uint8_t kImuAddress = 0x68;
+static constexpr uint16_t kImuStartupCalibrationSamples = 400;
+static constexpr float kImuComplementaryAlpha = 0.98f;
+static constexpr unsigned long kImuPrintIntervalMs = 200;
+static constexpr unsigned long kReceiverPacketPrintIntervalMs = 500;
+static constexpr bool kImuSwapPitchRoll = false;
+static constexpr bool kImuInvertPitch = false;
+static constexpr bool kImuInvertRoll = false;
+
 // ESC output pins for four motors
 static constexpr int kEscPin1 = 25;  // Motor 1 (front-left)
 static constexpr int kEscPin2 = 26;  // Motor 2 (front-right)
 static constexpr int kEscPin3 = 27;  // Motor 3 (rear-left)
 static constexpr int kEscPin4 = 14;  // Motor 4 (rear-right)
 static constexpr int kEscPins[] = {kEscPin1, kEscPin2, kEscPin3, kEscPin4};
+static constexpr int kEscChannels[] = {0, 1, 2, 3};
 static constexpr int kEscCount = 4;
 
 // ESC PWM parameters
