@@ -117,7 +117,7 @@
 - 首次测试务必先拆桨
 - 先观察串口输出是否正常，再连接电机
 - 给接收端上电并完成 MPU6050 校准时，请保持机体静止
-- 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `kRemoteInvertThrottle`、`kRemoteInvertYaw`、`kRemoteInvertPitch`、`kRemoteInvertRoll`
+- 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `app::remote::kInvertThrottle`、`app::remote::kInvertYaw`、`app::remote::kInvertPitch`、`app::remote::kInvertRoll`
 - 如果偏航方向不对，通常需要调整接收端混控符号或电机旋转方向
 - 若遥控端断开超过 1 秒，接收端会自动停机
 
@@ -133,11 +133,15 @@ src/
 │   ├── app_timing.h
 │   ├── board_pins.h
 │   ├── device_role.h
-│   └── espnow_network.h
+│   ├── espnow_network.h
+│   ├── math_utils.h
+│   └── serial_print_utils.h
 ├── remote/               # 遥控端逻辑
 │   ├── control_sender.h
 │   └── control_sender.cpp
 └── receiver/             # 接收端逻辑
+    ├── attitude_controller.h
+    ├── attitude_controller.cpp
     ├── control_receiver.h
     └── control_receiver.cpp
 ```
@@ -145,7 +149,10 @@ src/
 - `app/`：负责启动流程与角色分发。
 - `common/device_role.h`：负责角色编译开关与设备标识。
 - `common/espnow_network.h`：负责 ESP-NOW 通信常量。
-- `common/board_pins.h`：负责引脚定义。
+- `common/board_pins.h`：负责按“遥控/姿态/电机”分组的配置常量。
+- `common/math_utils.h`：负责通用数值工具。
+- `common/serial_print_utils.h`：负责串口数组打印工具。
 - `common/app_timing.h`：负责发送周期与超时配置。
 - `remote/control_sender.*`：维护控制包发送逻辑。
-- `receiver/control_receiver.*`：维护控制包接收逻辑。
+- `receiver/attitude_controller.*`：维护姿态闭环控制。
+- `receiver/control_receiver.*`：维护控制包接收、IMU 更新与电机输出。

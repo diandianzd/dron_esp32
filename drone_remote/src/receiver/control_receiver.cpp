@@ -9,7 +9,10 @@
 
 #include "common/app_timing.h"
 #include "common/board_pins.h"
+#include "common/math_utils.h"
+#include "common/serial_print_utils.h"
 #include "light_control_packet.h"
+#include "receiver/attitude_controller.h"
 
 namespace {
 struct ImuSample {
@@ -34,20 +37,20 @@ float rollDeg = 0.0f;
 float pitchRateDegPerSec = 0.0f;
 float rollRateDegPerSec = 0.0f;
 float lastImuDtSec = 0.0f;
-float pitchIntegralDeg = 0.0f;
-float rollIntegralDeg = 0.0f;
 float gyroBiasX = 0.0f;
 float gyroBiasY = 0.0f;
 float gyroBiasZ = 0.0f;
+receiver::AttitudeCorrections lastCorrections = {};
+receiver::AttitudeController attitudeController(receiver::defaultAttitudeControllerConfig());
 
 constexpr uint8_t kMpuRegPowerMgmt1 = 0x6B;
 constexpr uint8_t kMpuRegAccelStart = 0x3B;
-constexpr float kAccelScale = 16384.0f;   // ±2g
-constexpr float kGyroScale = 131.0f;      // ±250 deg/s
+constexpr float kAccelScale = 16384.0f;
+constexpr float kGyroScale = 131.0f;
 constexpr int kImuWakeRetries = 5;
 
 void remapAttitudeToCraftFrame(float rawPitchDeg, float rawRollDeg, float &mappedPitchDeg, float &mappedRollDeg) {
-  if (app::kImuSwapPitchRoll) {
+  if (app::attitude::kSwapPitchRoll) {
     mappedPitchDeg = rawRollDeg;
     mappedRollDeg = rawPitchDeg;
   } else {
@@ -55,50 +58,28 @@ void remapAttitudeToCraftFrame(float rawPitchDeg, float rawRollDeg, float &mappe
     mappedRollDeg = rawRollDeg;
   }
 
-  if (app::kImuInvertPitch) {
+  if (app::attitude::kInvertPitch) {
     mappedPitchDeg = -mappedPitchDeg;
   }
-  if (app::kImuInvertRoll) {
+  if (app::attitude::kInvertRoll) {
     mappedRollDeg = -mappedRollDeg;
   }
 }
 
-// Convert throttle percentage (0-100) to LEDC duty for ESC pulse width
 uint32_t throttleToDuty(uint8_t throttle) {
-  uint32_t pulseUs = app::kEscPulseMinUs +
-      static_cast<uint32_t>(throttle) * (app::kEscPulseMaxUs - app::kEscPulseMinUs) / 100;
-  // duty = pulseUs / periodUs * maxDuty
-  uint32_t maxDuty = (1 << app::kEscResolution) - 1;
-  uint32_t periodUs = 1000000 / app::kEscFreqHz;  // 20000μs at 50Hz
+  uint32_t pulseUs = app::motor::kPulseMinUs +
+      static_cast<uint32_t>(throttle) * (app::motor::kPulseMaxUs - app::motor::kPulseMinUs) / 100;
+  uint32_t maxDuty = (1 << app::motor::kPwmResolution) - 1;
+  uint32_t periodUs = 1000000 / app::motor::kPwmFreqHz;
   return pulseUs * maxDuty / periodUs;
 }
 
 int clampPercent(int value) {
-  if (value < 0) {
-    return 0;
-  }
-  if (value > 100) {
-    return 100;
-  }
-  return value;
-}
-
-float clampFloat(float value, float minValue, float maxValue) {
-  if (value < minValue) {
-    return minValue;
-  }
-  if (value > maxValue) {
-    return maxValue;
-  }
-  return value;
+  return app::clampValue(value, 0, 100);
 }
 
 int axisToThrottleDelta(int8_t input, int8_t limit) {
   return static_cast<int>(input) * limit / 100;
-}
-
-float targetAngleFromStick(int8_t stickInput, float targetAngleLimitDeg) {
-  return static_cast<float>(stickInput) * targetAngleLimitDeg / 100.0f;
 }
 
 bool isLinkActive(unsigned long nowMs) {
@@ -106,60 +87,25 @@ bool isLinkActive(unsigned long nowMs) {
 }
 
 void printTrimValues(const int8_t *trimValues) {
-  Serial.print("[");
-  for (int i = 0; i < app::kEscCount; ++i) {
-    if (i != 0) {
-      Serial.print(",");
-    }
-    Serial.print(trimValues[i]);
-  }
-  Serial.print("]");
-}
-
-void resetAttitudeController() {
-  pitchIntegralDeg = 0.0f;
-  rollIntegralDeg = 0.0f;
-}
-
-int computeAttitudeCorrection(int8_t stickInput,
-                              float targetAngleLimitDeg,
-                              float measuredAngleDeg,
-                              float measuredRateDegPerSec,
-                              float kp,
-                              float ki,
-                              float kd,
-                              float integralLimitDeg,
-                              int outputLimit,
-                              float &integralStateDeg) {
-  float targetAngleDeg = targetAngleFromStick(stickInput, targetAngleLimitDeg);
-  float angleErrorDeg = targetAngleDeg - measuredAngleDeg;
-
-  if (lastImuDtSec > 0.0f && lastImuDtSec <= 0.1f) {
-    integralStateDeg += angleErrorDeg * lastImuDtSec;
-    integralStateDeg = clampFloat(integralStateDeg, -integralLimitDeg, integralLimitDeg);
-  }
-
-  float output = kp * angleErrorDeg + ki * integralStateDeg - kd * measuredRateDegPerSec;
-  output = clampFloat(output, -static_cast<float>(outputLimit), static_cast<float>(outputLimit));
-  return static_cast<int>(lroundf(output));
+  app::printNumericArray(Serial, trimValues, app::motor::kCount);
 }
 
 bool writeImuRegister(uint8_t reg, uint8_t value) {
-  Wire.beginTransmission(app::kImuAddress);
+  Wire.beginTransmission(app::attitude::kImuAddress);
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
 }
 
 bool readImuSample(ImuSample &sample) {
-  Wire.beginTransmission(app::kImuAddress);
+  Wire.beginTransmission(app::attitude::kImuAddress);
   Wire.write(kMpuRegAccelStart);
   if (Wire.endTransmission(false) != 0) {
     return false;
   }
 
   constexpr uint8_t kExpectedBytes = 14;
-  uint8_t received = Wire.requestFrom(static_cast<int>(app::kImuAddress), static_cast<int>(kExpectedBytes), static_cast<int>(true));
+  uint8_t received = Wire.requestFrom(static_cast<int>(app::attitude::kImuAddress), static_cast<int>(kExpectedBytes), static_cast<int>(true));
   if (received != kExpectedBytes) {
     return false;
   }
@@ -173,7 +119,7 @@ bool readImuSample(ImuSample &sample) {
   int16_t rawAccelX = readInt16();
   int16_t rawAccelY = readInt16();
   int16_t rawAccelZ = readInt16();
-  (void)readInt16();  // temperature
+  (void)readInt16();
   int16_t rawGyroX = readInt16();
   int16_t rawGyroY = readInt16();
   int16_t rawGyroZ = readInt16();
@@ -193,7 +139,7 @@ bool calibrateImuGyroBias() {
   double sumZ = 0.0;
 
   Serial.println("Calibrating MPU6050 gyro bias, keep receiver still...");
-  for (uint16_t i = 0; i < app::kImuStartupCalibrationSamples; ++i) {
+  for (uint16_t i = 0; i < app::attitude::kImuStartupCalibrationSamples; ++i) {
     ImuSample sample = {};
     if (!readImuSample(sample)) {
       return false;
@@ -205,9 +151,9 @@ bool calibrateImuGyroBias() {
     delay(2);
   }
 
-  gyroBiasX = static_cast<float>(sumX / app::kImuStartupCalibrationSamples);
-  gyroBiasY = static_cast<float>(sumY / app::kImuStartupCalibrationSamples);
-  gyroBiasZ = static_cast<float>(sumZ / app::kImuStartupCalibrationSamples);
+  gyroBiasX = static_cast<float>(sumX / app::attitude::kImuStartupCalibrationSamples);
+  gyroBiasY = static_cast<float>(sumY / app::attitude::kImuStartupCalibrationSamples);
+  gyroBiasZ = static_cast<float>(sumZ / app::attitude::kImuStartupCalibrationSamples);
 
   Serial.print("Gyro bias x=");
   Serial.print(gyroBiasX, 3);
@@ -219,7 +165,7 @@ bool calibrateImuGyroBias() {
 }
 
 bool setupImu() {
-  Wire.begin(app::kImuSdaPin, app::kImuSclPin);
+  Wire.begin(app::attitude::kImuSdaPin, app::attitude::kImuSclPin);
   Wire.setClock(400000);
 
   bool wakeOk = false;
@@ -250,14 +196,16 @@ bool setupImu() {
   }
 
   float rawRollDeg = atan2f(initialSample.accelY, initialSample.accelZ) * 180.0f / PI;
-  float rawPitchDeg = atan2f(-initialSample.accelX, sqrtf(initialSample.accelY * initialSample.accelY + initialSample.accelZ * initialSample.accelZ)) * 180.0f / PI;
+  float rawPitchDeg = atan2f(-initialSample.accelX,
+                             sqrtf(initialSample.accelY * initialSample.accelY + initialSample.accelZ * initialSample.accelZ)) *
+      180.0f / PI;
   remapAttitudeToCraftFrame(rawPitchDeg, rawRollDeg, pitchDeg, rollDeg);
   lastImuUpdateUs = micros();
 
   Serial.print("MPU6050 ready on SDA=");
-  Serial.print(app::kImuSdaPin);
+  Serial.print(app::attitude::kImuSdaPin);
   Serial.print(", SCL=");
-  Serial.print(app::kImuSclPin);
+  Serial.print(app::attitude::kImuSclPin);
   Serial.print(", pitch=");
   Serial.print(pitchDeg, 2);
   Serial.print(", roll=");
@@ -283,14 +231,12 @@ void updateImuAttitude() {
   }
 
   lastImuDtSec = dt;
-
-  remapAttitudeToCraftFrame(sample.gyroYDegPerSec,
-                            sample.gyroXDegPerSec,
-                            pitchRateDegPerSec,
-                            rollRateDegPerSec);
+  remapAttitudeToCraftFrame(sample.gyroYDegPerSec, sample.gyroXDegPerSec, pitchRateDegPerSec, rollRateDegPerSec);
 
   float accelRollDeg = atan2f(sample.accelY, sample.accelZ) * 180.0f / PI;
-  float accelPitchDeg = atan2f(-sample.accelX, sqrtf(sample.accelY * sample.accelY + sample.accelZ * sample.accelZ)) * 180.0f / PI;
+  float accelPitchDeg = atan2f(-sample.accelX,
+                               sqrtf(sample.accelY * sample.accelY + sample.accelZ * sample.accelZ)) *
+      180.0f / PI;
   float gyroIntegratedRollDeg = rollDeg + rollRateDegPerSec * dt;
   float gyroIntegratedPitchDeg = pitchDeg + pitchRateDegPerSec * dt;
 
@@ -302,85 +248,59 @@ void updateImuAttitude() {
   float mappedGyroRollDeg = 0.0f;
   remapAttitudeToCraftFrame(gyroIntegratedPitchDeg, gyroIntegratedRollDeg, mappedGyroPitchDeg, mappedGyroRollDeg);
 
-  pitchDeg = app::kImuComplementaryAlpha * mappedGyroPitchDeg +
-    (1.0f - app::kImuComplementaryAlpha) * mappedAccelPitchDeg;
-  rollDeg = app::kImuComplementaryAlpha * mappedGyroRollDeg +
-    (1.0f - app::kImuComplementaryAlpha) * mappedAccelRollDeg;
+  pitchDeg = app::attitude::kImuComplementaryAlpha * mappedGyroPitchDeg +
+      (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelPitchDeg;
+  rollDeg = app::attitude::kImuComplementaryAlpha * mappedGyroRollDeg +
+      (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelRollDeg;
 }
 
 void setMotor(int index, uint8_t throttle) {
-  uint32_t duty = throttleToDuty(throttle);
-  ledcWrite(app::kEscChannels[index], duty);
+  ledcWrite(app::motor::kChannels[index], throttleToDuty(throttle));
 }
 
 void setAllMotors(uint8_t throttle) {
-  for (int i = 0; i < app::kEscCount; i++) {
+  for (int i = 0; i < app::motor::kCount; ++i) {
     setMotor(i, throttle);
   }
 }
 
 void setMotorThrottles(const uint8_t *throttles) {
-  for (int i = 0; i < app::kEscCount; i++) {
+  for (int i = 0; i < app::motor::kCount; ++i) {
     setMotor(i, throttles[i]);
   }
 }
 
 void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
   if (!packet.armed) {
-    resetAttitudeController();
-    for (int i = 0; i < app::kEscCount; ++i) {
+    attitudeController.reset();
+    lastCorrections = {};
+    for (int i = 0; i < app::motor::kCount; ++i) {
       output[i] = 0;
     }
     return;
   }
 
+  lastCorrections = attitudeController.update(packet.pitch,
+                                              packet.roll,
+                                              packet.throttle,
+                                              imuReady,
+                                              {pitchDeg, rollDeg, pitchRateDegPerSec, rollRateDegPerSec, lastImuDtSec});
+
   int throttle = packet.throttle;
-  int yaw = axisToThrottleDelta(packet.yaw, app::kYawMixLimit);
-  int pitch = 0;
-  int roll = 0;
-
-  if (imuReady && throttle >= app::kAttitudeControlMinThrottle) {
-    pitch = computeAttitudeCorrection(packet.pitch,
-                                      app::kPitchTargetAngleMaxDeg,
-                                      pitchDeg,
-                                      pitchRateDegPerSec,
-                                      app::kPitchAngleKp,
-                                      app::kPitchAngleKi,
-                                      app::kPitchAngleKd,
-                                      app::kPitchIntegralLimitDeg,
-                                      app::kPitchMixLimit,
-                                      pitchIntegralDeg);
-    roll = computeAttitudeCorrection(packet.roll,
-                                     app::kRollTargetAngleMaxDeg,
-                                     rollDeg,
-                                     rollRateDegPerSec,
-                                     app::kRollAngleKp,
-                                     app::kRollAngleKi,
-                                     app::kRollAngleKd,
-                                     app::kRollIntegralLimitDeg,
-                                     app::kRollMixLimit,
-                                     rollIntegralDeg);
-  } else {
-    resetAttitudeController();
-  }
-
-  // X quad mix, motor order:
-  // 0 front-left, 1 front-right, 2 rear-left, 3 rear-right.
-  int mixed[app::kEscCount] = {
-      throttle - pitch + roll - yaw,
-      throttle - pitch - roll + yaw,
-      throttle + pitch + roll + yaw,
-      throttle + pitch - roll - yaw,
+  int yaw = axisToThrottleDelta(packet.yaw, app::attitude::kYawMixLimit);
+  int mixed[app::motor::kCount] = {
+      throttle - lastCorrections.pitch + lastCorrections.roll - yaw,
+      throttle - lastCorrections.pitch - lastCorrections.roll + yaw,
+      throttle + lastCorrections.pitch + lastCorrections.roll + yaw,
+      throttle + lastCorrections.pitch - lastCorrections.roll - yaw,
   };
 
-  for (int i = 0; i < app::kEscCount; ++i) {
+  for (int i = 0; i < app::motor::kCount; ++i) {
     mixed[i] += packet.motorTrim[i];
-
     int motorOutput = clampPercent(mixed[i]);
-    if (packet.throttle >= app::kAttitudeControlMinThrottle && motorOutput > 0) {
-      motorOutput = max(motorOutput, static_cast<int>(app::kEscArmedIdleThrottle));
+    if (packet.throttle >= app::attitude::kControlMinThrottle && motorOutput > 0) {
+      motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
     }
-
     output[i] = static_cast<uint8_t>(motorOutput);
   }
 }
@@ -404,12 +324,11 @@ bool setupControlReceiver() {
     return false;
   }
 
-  // Initialize ESC PWM channels
-  for (int i = 0; i < app::kEscCount; i++) {
-    ledcSetup(app::kEscChannels[i], app::kEscFreqHz, app::kEscResolution);
-    ledcAttachPin(app::kEscPins[i], app::kEscChannels[i]);
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    ledcSetup(app::motor::kChannels[i], app::motor::kPwmFreqHz, app::motor::kPwmResolution);
+    ledcAttachPin(app::motor::kPins[i], app::motor::kChannels[i]);
   }
-  // Set all motors to idle on startup
+
   setAllMotors(0);
   Serial.println("ESC PWM initialized on 4 channels");
 
@@ -426,7 +345,7 @@ void loopControlReceiver() {
   updateImuAttitude();
 
   if (isLinkActive(nowMs)) {
-    uint8_t motorThrottle[app::kEscCount] = {0, 0, 0, 0};
+    uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     mixPacketToMotors(lastPacket, motorThrottle);
     setMotorThrottles(motorThrottle);
   }
@@ -435,10 +354,10 @@ void loopControlReceiver() {
     packetReceived = false;
     linkLostPrinted = false;
 
-    uint8_t motorThrottle[app::kEscCount] = {0, 0, 0, 0};
+    uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     mixPacketToMotors(lastPacket, motorThrottle);
 
-    if (nowMs - lastPacketPrintMs >= app::kReceiverPacketPrintIntervalMs) {
+    if (nowMs - lastPacketPrintMs >= app::attitude::kReceiverPacketPrintIntervalMs) {
       lastPacketPrintMs = nowMs;
       Serial.print("recv seq=");
       Serial.print(lastPacket.sequence);
@@ -453,18 +372,11 @@ void loopControlReceiver() {
       Serial.print(", roll=");
       Serial.print(lastPacket.roll);
       Serial.print(", targetPitchDeg=");
-      Serial.print(targetAngleFromStick(lastPacket.pitch, app::kPitchTargetAngleMaxDeg), 2);
+      Serial.print(lastCorrections.targetPitchDeg, 2);
       Serial.print(", targetRollDeg=");
-      Serial.print(targetAngleFromStick(lastPacket.roll, app::kRollTargetAngleMaxDeg), 2);
-      Serial.print(", motors=[");
-      Serial.print(motorThrottle[0]);
-      Serial.print(",");
-      Serial.print(motorThrottle[1]);
-      Serial.print(",");
-      Serial.print(motorThrottle[2]);
-      Serial.print(",");
-      Serial.print(motorThrottle[3]);
-      Serial.print("]");
+      Serial.print(lastCorrections.targetRollDeg, 2);
+      Serial.print(", motors=");
+      app::printNumericArray(Serial, motorThrottle, app::motor::kCount);
       Serial.print(", trim=");
       printTrimValues(lastPacket.motorTrim);
       Serial.print(", pitchDeg=");
@@ -474,7 +386,7 @@ void loopControlReceiver() {
     }
   }
 
-  if (imuReady && nowMs - lastImuPrintMs >= app::kImuPrintIntervalMs) {
+  if (imuReady && nowMs - lastImuPrintMs >= app::attitude::kImuPrintIntervalMs) {
     lastImuPrintMs = nowMs;
     Serial.print("imu pitchDeg=");
     Serial.print(pitchDeg, 2);
@@ -483,9 +395,9 @@ void loopControlReceiver() {
   }
 
   if (!isLinkActive(nowMs) && lastPacketMs != 0) {
-    resetAttitudeController();
+    attitudeController.reset();
     digitalWrite(app::kLedPin, LOW);
-    setAllMotors(0);  // Safety: stop all motors on link timeout
+    setAllMotors(0);
     if (!linkLostPrinted) {
       Serial.println("link timeout, LED off, motors stopped");
       linkLostPrinted = true;
