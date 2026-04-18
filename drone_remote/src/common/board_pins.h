@@ -43,6 +43,17 @@ static constexpr int8_t kRemoteTrimLimit = 20;
 static constexpr int8_t kPitchMixLimit = 18;
 static constexpr int8_t kRollMixLimit = 18;
 static constexpr int8_t kYawMixLimit = 12;
+static constexpr uint8_t kAttitudeControlMinThrottle = 8;
+static constexpr float kPitchTargetAngleMaxDeg = 18.0f;
+static constexpr float kRollTargetAngleMaxDeg = 18.0f;
+static constexpr float kPitchAngleKp = 0.85f;
+static constexpr float kPitchAngleKi = 0.15f;
+static constexpr float kPitchAngleKd = 0.10f;
+static constexpr float kRollAngleKp = 0.85f;
+static constexpr float kRollAngleKi = 0.15f;
+static constexpr float kRollAngleKd = 0.10f;
+static constexpr float kPitchIntegralLimitDeg = 25.0f;
+static constexpr float kRollIntegralLimitDeg = 25.0f;
 
 // Receiver-side MPU6050 I2C pins and attitude settings.
 static constexpr int kImuSdaPin = 21;
@@ -70,6 +81,7 @@ static constexpr int kEscFreqHz = 50;         // 50Hz for standard ESC
 static constexpr int kEscResolution = 16;     // 16-bit resolution
 static constexpr uint32_t kEscPulseMinUs = 1000;  // 1000μs = idle
 static constexpr uint32_t kEscPulseMaxUs = 2000;  // 2000μs = full throttle
+static constexpr uint8_t kEscArmedIdleThrottle = 24;
 
 // Sender-side throttle cap, 0-100
 static constexpr uint8_t kRemoteThrottleLimit = 70;
