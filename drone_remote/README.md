@@ -16,7 +16,7 @@
 - `remote`：发送端
 - `receiver`：接收端
 
-默认环境是 [platformio.ini](platformio.ini#L6) 的 `remote`。
+默认环境是 [platformio.ini](platformio.ini#L7) 的 `receiver`。
 
 ## 烧录方式
 

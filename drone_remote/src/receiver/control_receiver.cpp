@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <WiFi.h>
 #include <esp_now.h>
 
 #include <cmath>
@@ -98,6 +97,25 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
   return static_cast<int>(input) * limit / 100;
 }
 
+float targetAngleFromStick(int8_t stickInput, float targetAngleLimitDeg) {
+  return static_cast<float>(stickInput) * targetAngleLimitDeg / 100.0f;
+}
+
+bool isLinkActive(unsigned long nowMs) {
+  return lastPacketMs != 0 && nowMs - lastPacketMs <= app::kLinkTimeoutMs;
+}
+
+void printTrimValues(const int8_t *trimValues) {
+  Serial.print("[");
+  for (int i = 0; i < app::kEscCount; ++i) {
+    if (i != 0) {
+      Serial.print(",");
+    }
+    Serial.print(trimValues[i]);
+  }
+  Serial.print("]");
+}
+
 void resetAttitudeController() {
   pitchIntegralDeg = 0.0f;
   rollIntegralDeg = 0.0f;
@@ -113,7 +131,7 @@ int computeAttitudeCorrection(int8_t stickInput,
                               float integralLimitDeg,
                               int outputLimit,
                               float &integralStateDeg) {
-  float targetAngleDeg = static_cast<float>(stickInput) * targetAngleLimitDeg / 100.0f;
+  float targetAngleDeg = targetAngleFromStick(stickInput, targetAngleLimitDeg);
   float angleErrorDeg = targetAngleDeg - measuredAngleDeg;
 
   if (lastImuDtSec > 0.0f && lastImuDtSec <= 0.1f) {
@@ -407,8 +425,7 @@ void loopControlReceiver() {
   unsigned long nowMs = millis();
   updateImuAttitude();
 
-  bool linkActive = lastPacketMs != 0 && nowMs - lastPacketMs <= app::kLinkTimeoutMs;
-  if (linkActive) {
+  if (isLinkActive(nowMs)) {
     uint8_t motorThrottle[app::kEscCount] = {0, 0, 0, 0};
     mixPacketToMotors(lastPacket, motorThrottle);
     setMotorThrottles(motorThrottle);
@@ -436,9 +453,9 @@ void loopControlReceiver() {
       Serial.print(", roll=");
       Serial.print(lastPacket.roll);
       Serial.print(", targetPitchDeg=");
-      Serial.print(static_cast<float>(lastPacket.pitch) * app::kPitchTargetAngleMaxDeg / 100.0f, 2);
+      Serial.print(targetAngleFromStick(lastPacket.pitch, app::kPitchTargetAngleMaxDeg), 2);
       Serial.print(", targetRollDeg=");
-      Serial.print(static_cast<float>(lastPacket.roll) * app::kRollTargetAngleMaxDeg / 100.0f, 2);
+      Serial.print(targetAngleFromStick(lastPacket.roll, app::kRollTargetAngleMaxDeg), 2);
       Serial.print(", motors=[");
       Serial.print(motorThrottle[0]);
       Serial.print(",");
@@ -448,15 +465,8 @@ void loopControlReceiver() {
       Serial.print(",");
       Serial.print(motorThrottle[3]);
       Serial.print("]");
-      Serial.print(", trim=[");
-      Serial.print(lastPacket.motorTrim[0]);
-      Serial.print(",");
-      Serial.print(lastPacket.motorTrim[1]);
-      Serial.print(",");
-      Serial.print(lastPacket.motorTrim[2]);
-      Serial.print(",");
-      Serial.print(lastPacket.motorTrim[3]);
-      Serial.print("]");
+      Serial.print(", trim=");
+      printTrimValues(lastPacket.motorTrim);
       Serial.print(", pitchDeg=");
       Serial.print(pitchDeg, 2);
       Serial.print(", rollDeg=");
@@ -472,7 +482,7 @@ void loopControlReceiver() {
     Serial.println(rollDeg, 2);
   }
 
-  if (lastPacketMs != 0 && nowMs - lastPacketMs > app::kLinkTimeoutMs) {
+  if (!isLinkActive(nowMs) && lastPacketMs != 0) {
     resetAttitudeController();
     digitalWrite(app::kLedPin, LOW);
     setAllMotors(0);  // Safety: stop all motors on link timeout

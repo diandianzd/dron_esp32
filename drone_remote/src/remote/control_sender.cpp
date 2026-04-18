@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
-#include <WiFi.h>
 #include <esp_now.h>
 
 #include <cmath>
@@ -16,6 +15,7 @@
 
 namespace {
 unsigned long lastSendMs = 0;
+unsigned long lastPrintMs = 0;
 uint32_t packetSequence = 0;
 bool sendOk = false;
 Preferences preferences;
@@ -90,6 +90,17 @@ bool loadStoredTrim() {
 void saveStoredTrim() {
   sanitizeMotorTrimValues();
   preferences.putBytes(kPreferencesTrimKey, motorTrim, sizeof(motorTrim));
+}
+
+void printTrimValues(const int8_t *trimValues) {
+  Serial.print("[");
+  for (int i = 0; i < app::kEscCount; ++i) {
+    if (i != 0) {
+      Serial.print(",");
+    }
+    Serial.print(trimValues[i]);
+  }
+  Serial.print("]");
 }
 
 int readAverageAnalog(int pin, int samples) {
@@ -269,14 +280,9 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
   applyTrimStep(pitchStep, rollStep);
   lastTrimAdjustMs = nowMs;
 
-  Serial.print("trim updated m1=");
-  Serial.print(motorTrim[0]);
-  Serial.print(", m2=");
-  Serial.print(motorTrim[1]);
-  Serial.print(", m3=");
-  Serial.print(motorTrim[2]);
-  Serial.print(", m4=");
-  Serial.println(motorTrim[3]);
+  Serial.print("trim updated ");
+  printTrimValues(motorTrim);
+  Serial.println();
 }
 
 void onDataSent(const uint8_t *macAddr, esp_now_send_status_t status) {
@@ -313,6 +319,35 @@ LightControlPacket buildPacket(unsigned long nowMs) {
 
   return packet;
 }
+
+void logPacket(const LightControlPacket &packet, esp_err_t result, unsigned long nowMs) {
+  if (nowMs - lastPrintMs < app::kRemotePrintIntervalMs) {
+    return;
+  }
+
+  lastPrintMs = nowMs;
+  Serial.print("send seq=");
+  Serial.print(packet.sequence);
+  Serial.print(", result=");
+  Serial.print(result == ESP_OK ? "queued" : "error");
+  Serial.print(", ack=");
+  Serial.print(sendOk ? "ok" : "pending/fail");
+  Serial.print(", armed=");
+  Serial.print(packet.armed);
+  Serial.print(", trimMode=");
+  Serial.print(packet.trimModeActive);
+  Serial.print(", throttle=");
+  Serial.print(packet.throttle);
+  Serial.print(", yaw=");
+  Serial.print(packet.yaw);
+  Serial.print(", pitch=");
+  Serial.print(packet.pitch);
+  Serial.print(", roll=");
+  Serial.print(packet.roll);
+  Serial.print(", trim=");
+  printTrimValues(packet.motorTrim);
+  Serial.println();
+}
 }
 
 bool setupControlSender() {
@@ -330,15 +365,9 @@ bool setupControlSender() {
 
   Serial.print("stored trim ");
   Serial.println(restoredTrim ? "loaded" : "initialized");
-  Serial.print("trim=[");
-  Serial.print(motorTrim[0]);
-  Serial.print(",");
-  Serial.print(motorTrim[1]);
-  Serial.print(",");
-  Serial.print(motorTrim[2]);
-  Serial.print(",");
-  Serial.print(motorTrim[3]);
-  Serial.println("]");
+  Serial.print("trim=");
+  printTrimValues(motorTrim);
+  Serial.println();
 
   calibrateCenteredAxes();
 
@@ -368,32 +397,5 @@ void loopControlSender() {
   esp_err_t result = esp_now_send(app::kBroadcastAddress, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
 
   digitalWrite(app::kLedPin, packet.armed ? HIGH : LOW);
-
-  Serial.print("send seq=");
-  Serial.print(packet.sequence);
-  Serial.print(", result=");
-  Serial.print(result == ESP_OK ? "queued" : "error");
-  Serial.print(", ack=");
-  Serial.print(sendOk ? "ok" : "pending/fail");
-  Serial.print(", armed=");
-  Serial.print(packet.armed);
-  Serial.print(", trimMode=");
-  Serial.print(packet.trimModeActive);
-  Serial.print(", throttle=");
-  Serial.print(packet.throttle);
-  Serial.print(", yaw=");
-  Serial.print(packet.yaw);
-  Serial.print(", pitch=");
-  Serial.print(packet.pitch);
-  Serial.print(", roll=");
-  Serial.print(packet.roll);
-  Serial.print(", trim=[");
-  Serial.print(packet.motorTrim[0]);
-  Serial.print(",");
-  Serial.print(packet.motorTrim[1]);
-  Serial.print(",");
-  Serial.print(packet.motorTrim[2]);
-  Serial.print(",");
-  Serial.print(packet.motorTrim[3]);
-  Serial.println("]");
+  logPacket(packet, result, nowMs);
 }
