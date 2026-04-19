@@ -50,6 +50,7 @@ static constexpr int8_t kYawMixLimit = 12;
 // Keep attitude closed-loop disabled while the craft is still on the ground,
 // otherwise the frame can shake because the controller is fighting friction.
 static constexpr uint8_t kControlMinThrottle = 32;
+static constexpr uint8_t kControlFullThrottle = 42;
 static constexpr float kPitchTargetAngleMaxDeg = 12.0f;
 static constexpr float kRollTargetAngleMaxDeg = 12.0f;
 static constexpr float kPitchRollStickExpo = 0.45f;
@@ -96,6 +97,6 @@ static constexpr int kPwmResolution = 16;
 static constexpr uint32_t kPulseMinUs = 1000;
 static constexpr uint32_t kPulseMaxUs = 2000;
 static constexpr uint8_t kArmedIdleThrottle = 1;
-static constexpr int8_t kMotorOutputBias[] = {0, 0, 30, 0};
+static constexpr int8_t kMotorOutputBias[] = {0, 0, 0, 0};
 }
 }

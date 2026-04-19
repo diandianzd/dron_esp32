@@ -327,6 +327,17 @@ receiver::AttitudeCorrections computePacketCorrections(const LightControlPacket 
 void mixActivePacketToMotors(const LightControlPacket &packet,
                              const receiver::AttitudeCorrections &corrections,
                              uint8_t *output) {
+  if (packet.throttle < app::attitude::kControlMinThrottle) {
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      int motorOutput = applyMotorCompensation(i, packet.throttle);
+      if (motorOutput > 0) {
+        motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
+      }
+      output[i] = static_cast<uint8_t>(motorOutput);
+    }
+    return;
+  }
+
   int throttle = packet.throttle;
   int yaw = axisToThrottleDelta(packet.yaw, app::attitude::kYawMixLimit);
   int mixed[app::motor::kCount] = {

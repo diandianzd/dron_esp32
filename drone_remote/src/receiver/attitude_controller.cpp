@@ -7,6 +7,20 @@
 
 namespace receiver {
 namespace {
+float computeControlBlend(uint8_t throttle) {
+  if (throttle <= app::attitude::kControlMinThrottle) {
+    return 0.0f;
+  }
+
+  if (throttle >= app::attitude::kControlFullThrottle) {
+    return 1.0f;
+  }
+
+  float span = static_cast<float>(app::attitude::kControlFullThrottle - app::attitude::kControlMinThrottle);
+  float progress = static_cast<float>(throttle - app::attitude::kControlMinThrottle) / span;
+  return app::clampValue(progress, 0.0f, 1.0f);
+}
+
 float computeAngleResponseScale(float angleErrorDeg) {
   float magnitude = fabsf(angleErrorDeg);
   if (magnitude <= app::attitude::kAngleResponseSoftZoneDeg) {
@@ -55,7 +69,7 @@ float mapStickToTargetAngle(int8_t stickInput, float targetAngleLimitDeg) {
 
 AttitudeControllerConfig defaultAttitudeControllerConfig() {
   return {
-      0,
+      app::attitude::kControlMinThrottle,
       makePitchConfig(),
       makeRollConfig(),
   };
@@ -81,7 +95,13 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
       mapStickToTargetAngle(rollInput, config_.roll.targetAngleMaxDeg),
   };
 
-  if (!enabled || state.dtSec <= 0.0f || state.dtSec > 0.1f) {
+  if (!enabled || throttle < config_.minThrottle || state.dtSec <= 0.0f || state.dtSec > 0.1f) {
+    reset();
+    return corrections;
+  }
+
+  float controlBlend = computeControlBlend(throttle);
+  if (controlBlend <= 0.0f) {
     reset();
     return corrections;
   }
@@ -98,6 +118,8 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
                                            state.dtSec,
                                            config_.roll,
                                            rollIntegralDeg_);
+  corrections.pitch = static_cast<int>(lroundf(corrections.pitch * controlBlend));
+  corrections.roll = static_cast<int>(lroundf(corrections.roll * controlBlend));
   return corrections;
 }
 
