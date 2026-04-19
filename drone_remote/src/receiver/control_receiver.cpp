@@ -3,12 +3,14 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <esp_now.h>
+#include <esp_wifi.h>
 
 #include <cmath>
 #include <cstring>
 
 #include "common/app_timing.h"
 #include "common/board_pins.h"
+#include "common/espnow_network.h"
 #include "common/math_utils.h"
 #include "common/serial_print_utils.h"
 #include "light_control_packet.h"
@@ -53,6 +55,7 @@ unsigned long lastPacketMs = 0;
 portMUX_TYPE packetStateMux = portMUX_INITIALIZER_UNLOCKED;
 bool linkLostPrinted = false;
 unsigned long lastLinkLostPrintMs = 0;
+unsigned long lastReceiverHelloMs = 0;
 bool imuReady = false;
 unsigned long lastImuPrintMs = 0;
 unsigned long lastPacketPrintMs = 0;
@@ -73,6 +76,14 @@ bool lastArmRequest = false;
 bool autoRearmPending = false;
 ReceiverState receiverState = ReceiverState::Startup;
 ArmBlockReason armBlockReason = ArmBlockReason::None;
+LinkState lastObservedLinkState = LinkState::Lost;
+unsigned long linkStatsWindowStartedMs = 0;
+unsigned long linkStatsMaxAgeMs = 0;
+uint16_t linkStatsFailsafeCount = 0;
+uint16_t linkStatsRecoveryCount = 0;
+bool senderMacKnown = false;
+uint8_t senderMac[6] = {0, 0, 0, 0, 0, 0};
+uint8_t receiverMac[6] = {0, 0, 0, 0, 0, 0};
 float motorOutputState[app::motor::kCount] = {0.0f, 0.0f, 0.0f, 0.0f};
 receiver::AttitudeCorrections lastCorrections = {};
 receiver::AttitudeController attitudeController(receiver::defaultAttitudeControllerConfig());
@@ -245,6 +256,10 @@ void setReceiverState(ReceiverState newState, ArmBlockReason newReason = ArmBloc
     return;
   }
 
+  if (newState == ReceiverState::Failsafe && receiverState != ReceiverState::Failsafe) {
+    ++linkStatsFailsafeCount;
+  }
+
   receiverState = newState;
   armBlockReason = newReason;
 
@@ -269,6 +284,76 @@ void resetMotorOutputState() {
     motorOutputState[i] = 0.0f;
   }
   lastMotorUpdateUs = 0;
+}
+
+bool isSameMac(const uint8_t *left, const uint8_t *right) {
+  return memcmp(left, right, 6) == 0;
+}
+
+bool ensurePeer(const uint8_t *mac) {
+  if (esp_now_is_peer_exist(mac)) {
+    return true;
+  }
+
+  esp_now_peer_info_t peerInfo = {};
+  memcpy(peerInfo.peer_addr, mac, 6);
+  peerInfo.channel = app::kEspNowChannel;
+  peerInfo.encrypt = false;
+  return esp_now_add_peer(&peerInfo) == ESP_OK;
+}
+
+void updateSenderMac(const uint8_t *macAddr) {
+  if (macAddr == nullptr) {
+    return;
+  }
+
+  if (senderMacKnown && isSameMac(senderMac, macAddr)) {
+    return;
+  }
+
+  if (!ensurePeer(macAddr)) {
+    return;
+  }
+
+  memcpy(senderMac, macAddr, 6);
+  senderMacKnown = true;
+}
+
+void sendReceiverHello(unsigned long nowMs) {
+  if (!senderMacKnown || nowMs - lastReceiverHelloMs < app::kReceiverHelloIntervalMs) {
+    return;
+  }
+
+  app::ReceiverHelloPacket helloPacket = {};
+  helloPacket.type = static_cast<uint8_t>(app::LinkPeerPacketType::ReceiverHello);
+  memcpy(helloPacket.receiverMac, receiverMac, sizeof(receiverMac));
+  helloPacket.uptimeMs = nowMs;
+
+  if (esp_now_send(senderMac, reinterpret_cast<const uint8_t *>(&helloPacket), sizeof(helloPacket)) == ESP_OK) {
+    lastReceiverHelloMs = nowMs;
+  }
+}
+
+void updateLinkStats(unsigned long nowMs, unsigned long packetAgeMsValue, LinkState linkState) {
+  if (linkStatsWindowStartedMs == 0) {
+    linkStatsWindowStartedMs = nowMs;
+  }
+
+  if (packetAgeMsValue != ULONG_MAX) {
+    linkStatsMaxAgeMs = max(linkStatsMaxAgeMs, packetAgeMsValue);
+  }
+
+  if (lastObservedLinkState != LinkState::Fresh && linkState == LinkState::Fresh) {
+    ++linkStatsRecoveryCount;
+  }
+  lastObservedLinkState = linkState;
+
+  if (nowMs - linkStatsWindowStartedMs >= 1000) {
+    linkStatsWindowStartedMs = nowMs;
+    linkStatsMaxAgeMs = packetAgeMsValue == ULONG_MAX ? 0 : packetAgeMsValue;
+    linkStatsFailsafeCount = 0;
+    linkStatsRecoveryCount = 0;
+  }
 }
 
 void applyMotorSlew(const uint8_t *targetOutput, uint8_t *slewedOutput) {
@@ -724,7 +809,6 @@ receiver::AttitudeCorrections mixPacketToMotors(const LightControlPacket &packet
 }
 
 void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
-  (void)macAddr;
   if (len != static_cast<int>(sizeof(LightControlPacket))) {
     return;
   }
@@ -732,6 +816,7 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
   LightControlPacket receivedPacket = {};
   memcpy(&receivedPacket, incomingData, sizeof(receivedPacket));
   unsigned long receivedAtMs = millis();
+  updateSenderMac(macAddr);
 
   portENTER_CRITICAL(&packetStateMux);
   lastPacket = receivedPacket;
@@ -746,6 +831,8 @@ bool setupControlReceiver() {
   if (!imuReady) {
     return false;
   }
+
+  esp_wifi_get_mac(WIFI_IF_STA, receiverMac);
 
   for (int i = 0; i < app::motor::kCount; ++i) {
     ledcSetup(app::motor::kChannels[i], app::motor::kPwmFreqHz, app::motor::kPwmResolution);
@@ -775,6 +862,8 @@ void loopControlReceiver() {
   unsigned long currentPacketAgeMs = packetAgeMs(nowMs, packetMsSnapshot);
   LinkState linkState = classifyLinkState(currentPacketAgeMs);
   LightControlPacket activePacket = makeActiveControlPacket(packetSnapshot, linkState, currentPacketAgeMs);
+  updateLinkStats(nowMs, currentPacketAgeMs, linkState);
+  sendReceiverHello(nowMs);
 
   updateReceiverArmState(packetSnapshot, linkState);
   digitalWrite(app::kLedPin, receiverArmed ? HIGH : LOW);
@@ -825,6 +914,12 @@ void loopControlReceiver() {
       Serial.print(printedCorrections.controlBlend, 2);
       Serial.print(", linkAgeMs=");
       Serial.print(currentPacketAgeMs == ULONG_MAX ? 0 : currentPacketAgeMs);
+      Serial.print(", maxLinkAge1s=");
+      Serial.print(linkStatsMaxAgeMs);
+      Serial.print(", failsafe1s=");
+      Serial.print(linkStatsFailsafeCount);
+      Serial.print(", recover1s=");
+      Serial.print(linkStatsRecoveryCount);
       Serial.print(", state=");
       Serial.print(receiverStateName(receiverState));
       if (armBlockReason != ArmBlockReason::None) {

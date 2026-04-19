@@ -17,9 +17,12 @@
 namespace {
 unsigned long lastSendMs = 0;
 unsigned long lastPrintMs = 0;
+unsigned long lastReceiverHelloMs = 0;
 uint32_t packetSequence = 0;
 bool sendOk = false;
+bool hasBoundReceiver = false;
 Preferences preferences;
+uint8_t receiverMac[6] = {0, 0, 0, 0, 0, 0};
 
 constexpr const char *kPreferencesNamespace = "sender_ctl";
 constexpr const char *kPreferencesTrimKey = "motor_trim";
@@ -324,6 +327,50 @@ void onDataSent(const uint8_t *macAddr, esp_now_send_status_t status) {
   sendOk = (status == ESP_NOW_SEND_SUCCESS);
 }
 
+bool isSameMac(const uint8_t *left, const uint8_t *right) {
+  return memcmp(left, right, 6) == 0;
+}
+
+bool ensurePeer(const uint8_t *mac) {
+  if (esp_now_is_peer_exist(mac)) {
+    return true;
+  }
+
+  esp_now_peer_info_t peerInfo = {};
+  memcpy(peerInfo.peer_addr, mac, 6);
+  peerInfo.channel = app::kEspNowChannel;
+  peerInfo.encrypt = false;
+  return esp_now_add_peer(&peerInfo) == ESP_OK;
+}
+
+void bindReceiverMac(const uint8_t *mac) {
+  if (!ensurePeer(mac)) {
+    return;
+  }
+
+  memcpy(receiverMac, mac, 6);
+  hasBoundReceiver = true;
+  lastReceiverHelloMs = millis();
+}
+
+void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
+  if (macAddr == nullptr || incomingData == nullptr || len != static_cast<int>(sizeof(app::ReceiverHelloPacket))) {
+    return;
+  }
+
+  app::ReceiverHelloPacket packet = {};
+  memcpy(&packet, incomingData, sizeof(packet));
+  if (packet.type != static_cast<uint8_t>(app::LinkPeerPacketType::ReceiverHello)) {
+    return;
+  }
+
+  if (!hasBoundReceiver || !isSameMac(receiverMac, packet.receiverMac)) {
+    bindReceiverMac(packet.receiverMac);
+  } else {
+    lastReceiverHelloMs = millis();
+  }
+}
+
 LightControlPacket buildPacket(unsigned long nowMs) {
   updateButton(armButton, nowMs);
   updateButton(trimButton, nowMs);
@@ -366,6 +413,8 @@ void logPacket(const LightControlPacket &packet, esp_err_t result, unsigned long
   Serial.print(result == ESP_OK ? "queued" : "error");
   Serial.print(", ack=");
   Serial.print(sendOk ? "ok" : "pending/fail");
+  Serial.print(", link=");
+  Serial.print(hasBoundReceiver ? "unicast" : "broadcast");
   Serial.print(", armed=");
   Serial.print(packet.armed);
   Serial.print(", trimMode=");
@@ -410,13 +459,9 @@ bool setupControlSender() {
   }
 
   esp_now_register_send_cb(onDataSent);
+  esp_now_register_recv_cb(onDataRecv);
 
-  esp_now_peer_info_t peerInfo = {};
-  memcpy(peerInfo.peer_addr, app::kBroadcastAddress, sizeof(app::kBroadcastAddress));
-  peerInfo.channel = 0;
-  peerInfo.encrypt = false;
-
-  return esp_now_add_peer(&peerInfo) == ESP_OK;
+  return ensurePeer(app::kBroadcastAddress);
 }
 
 void loopControlSender() {
@@ -432,8 +477,13 @@ void loopControlSender() {
     lastSendMs += app::kSendIntervalMs;
   }
 
+  if (hasBoundReceiver && nowMs - lastReceiverHelloMs > app::kReceiverHelloTimeoutMs) {
+    hasBoundReceiver = false;
+  }
+
   LightControlPacket packet = buildPacket(nowMs);
-  esp_err_t result = esp_now_send(app::kBroadcastAddress, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+  const uint8_t *targetMac = hasBoundReceiver ? receiverMac : app::kBroadcastAddress;
+  esp_err_t result = esp_now_send(targetMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
 
   digitalWrite(app::kLedPin, packet.armed ? HIGH : LOW);
   logPacket(packet, result, nowMs);
