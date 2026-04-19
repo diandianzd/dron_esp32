@@ -83,7 +83,7 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
 }
 
 bool isLinkActive(unsigned long nowMs) {
-  return lastPacketMs != 0 && nowMs - lastPacketMs <= app::kLinkTimeoutMs;
+  return lastPacketMs != 0 && nowMs - lastPacketMs < app::kLinkTimeoutMs;
 }
 
 void printTrimValues(const int8_t *trimValues) {

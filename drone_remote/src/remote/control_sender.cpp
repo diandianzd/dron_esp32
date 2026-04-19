@@ -53,6 +53,8 @@ bool armed = false;
 bool trimModeActive = false;
 unsigned long trimPressStartedMs = 0;
 unsigned long lastTrimAdjustMs = 0;
+unsigned long trimResetWindowStartedMs = 0;
+uint8_t trimShortPressCount = 0;
 int8_t motorTrim[app::motor::kCount] = {0, 0, 0, 0};
 
 int8_t clampTrim(int value) {
@@ -83,6 +85,41 @@ bool loadStoredTrim() {
 void saveStoredTrim() {
   sanitizeMotorTrimValues();
   preferences.putBytes(kPreferencesTrimKey, motorTrim, sizeof(motorTrim));
+}
+
+void printTrimValues(const int8_t *trimValues);
+
+void clearTrimShortPressTracking() {
+  trimResetWindowStartedMs = 0;
+  trimShortPressCount = 0;
+}
+
+void resetStoredConfig() {
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    motorTrim[i] = 0;
+  }
+  saveStoredTrim();
+  trimModeActive = false;
+  trimPressStartedMs = 0;
+  lastTrimAdjustMs = 0;
+  clearTrimShortPressTracking();
+
+  Serial.print("trim config reset ");
+  printTrimValues(motorTrim);
+  Serial.println();
+}
+
+void registerTrimShortPress(unsigned long nowMs) {
+  if (trimResetWindowStartedMs == 0 || nowMs - trimResetWindowStartedMs > app::remote::kConfigResetWindowMs) {
+    trimResetWindowStartedMs = nowMs;
+    trimShortPressCount = 1;
+  } else {
+    ++trimShortPressCount;
+  }
+
+  if (trimShortPressCount >= app::remote::kConfigResetPressCount) {
+    resetStoredConfig();
+  }
 }
 
 void printTrimValues(const int8_t *trimValues) {
@@ -227,8 +264,16 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
     if (trimButton.stablePressed) {
       trimPressStartedMs = nowMs;
     } else {
+      unsigned long pressDurationMs = trimPressStartedMs == 0 ? 0 : (nowMs - trimPressStartedMs);
+      bool wasTrimModeActive = trimModeActive;
       trimModeActive = false;
       trimPressStartedMs = 0;
+
+      if (!wasTrimModeActive && pressDurationMs > 0 && pressDurationMs < app::remote::kTrimActivationMs) {
+        registerTrimShortPress(nowMs);
+      } else if (wasTrimModeActive) {
+        clearTrimShortPressTracking();
+      }
     }
   }
 
@@ -236,6 +281,7 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
       nowMs - trimPressStartedMs >= app::remote::kTrimActivationMs) {
     trimModeActive = true;
     lastTrimAdjustMs = 0;
+    clearTrimShortPressTracking();
     Serial.println("trim mode active");
   }
 
