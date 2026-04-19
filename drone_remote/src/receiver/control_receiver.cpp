@@ -56,6 +56,7 @@ unsigned long lastLinkLostPrintMs = 0;
 bool imuReady = false;
 unsigned long lastImuPrintMs = 0;
 unsigned long lastPacketPrintMs = 0;
+unsigned long lastStatePrintMs = 0;
 unsigned long lastImuUpdateUs = 0;
 unsigned long lastMotorUpdateUs = 0;
 float pitchDeg = 0.0f;
@@ -246,6 +247,16 @@ void setReceiverState(ReceiverState newState, ArmBlockReason newReason = ArmBloc
 
   receiverState = newState;
   armBlockReason = newReason;
+
+  unsigned long nowMs = millis();
+  bool highPriorityPrint = newState == ReceiverState::Startup ||
+      newState == ReceiverState::ArmBlocked ||
+      newState == ReceiverState::Failsafe;
+  if (!highPriorityPrint && lastStatePrintMs != 0 && nowMs - lastStatePrintMs < 500) {
+    return;
+  }
+
+  lastStatePrintMs = nowMs;
   Serial.print("receiver state -> ");
   Serial.print(receiverStateName(receiverState));
   if (armBlockReason != ArmBlockReason::None) {
