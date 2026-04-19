@@ -7,6 +7,18 @@
 
 namespace receiver {
 namespace {
+float computeFilterAlpha(float dtSec, float timeConstantSec) {
+  if (dtSec <= 0.0f) {
+    return 1.0f;
+  }
+
+  if (timeConstantSec <= 0.0f) {
+    return 1.0f;
+  }
+
+  return app::clampValue(dtSec / (timeConstantSec + dtSec), 0.0f, 1.0f);
+}
+
 float computeControlBlend(uint8_t throttle) {
   if (throttle <= app::attitude::kControlMinThrottle) {
     return 0.0f;
@@ -72,13 +84,31 @@ AxisControllerConfig makeRollConfig() {
     },
   };
 }
+
+YawControllerConfig makeYawConfig() {
+  return {
+      app::attitude::kYawStickExpo,
+      app::attitude::kYawTargetRateLimitDegPerSec,
+      {
+          app::attitude::kYawRateKp,
+          app::attitude::kYawRateKi,
+          app::attitude::kYawRateKd,
+          app::attitude::kYawRateIntegralLimit,
+          app::attitude::kRateDerivativeFilterAlpha,
+          app::attitude::kYawMixLimit,
+      },
+  };
+}
 }
 
 float mapStickToTargetAngle(int8_t stickInput, float targetAngleLimitDeg) {
+  return mapStickToTargetRate(stickInput, targetAngleLimitDeg, app::attitude::kPitchRollStickExpo);
+}
+
+float mapStickToTargetRate(int8_t stickInput, float targetRateLimitDegPerSec, float expo) {
   float normalizedInput = static_cast<float>(stickInput) / 100.0f;
-  float expoInput = normalizedInput * (1.0f - app::attitude::kPitchRollStickExpo) +
-      normalizedInput * normalizedInput * normalizedInput * app::attitude::kPitchRollStickExpo;
-  return expoInput * targetAngleLimitDeg;
+  float expoInput = normalizedInput * (1.0f - expo) + normalizedInput * normalizedInput * normalizedInput * expo;
+  return expoInput * targetRateLimitDegPerSec;
 }
 
 AttitudeControllerConfig defaultAttitudeControllerConfig() {
@@ -86,6 +116,9 @@ AttitudeControllerConfig defaultAttitudeControllerConfig() {
       app::attitude::kControlMinThrottle,
       makePitchConfig(),
       makeRollConfig(),
+      makeYawConfig(),
+      app::attitude::kPitchRollSetpointTimeConstantSec,
+      app::attitude::kYawSetpointTimeConstantSec,
   };
 }
 
@@ -95,24 +128,38 @@ AttitudeController::AttitudeController(const AttitudeControllerConfig &config) :
 void AttitudeController::reset() {
   pitchRateIntegral_ = 0.0f;
   rollRateIntegral_ = 0.0f;
+  yawRateIntegral_ = 0.0f;
   lastPitchRateDegPerSec_ = NAN;
   lastRollRateDegPerSec_ = NAN;
+  lastYawRateDegPerSec_ = NAN;
   filteredPitchRateDerivativeDegPerSecSq_ = 0.0f;
   filteredRollRateDerivativeDegPerSecSq_ = 0.0f;
+  filteredYawRateDerivativeDegPerSecSq_ = 0.0f;
+  filteredPitchTargetDeg_ = 0.0f;
+  filteredRollTargetDeg_ = 0.0f;
+  filteredYawTargetRateDegPerSec_ = 0.0f;
 }
 
 AttitudeCorrections AttitudeController::update(int8_t pitchInput,
+                                               int8_t yawInput,
                                                int8_t rollInput,
                                                uint8_t throttle,
                                                bool enabled,
                                                const AttitudeState &state) {
+  float rawPitchTargetDeg = mapStickToTargetAngle(pitchInput, config_.pitch.angle.targetAngleMaxDeg);
+  float rawRollTargetDeg = mapStickToTargetAngle(rollInput, config_.roll.angle.targetAngleMaxDeg);
+  float rawYawTargetRateDegPerSec =
+      mapStickToTargetRate(yawInput, config_.yaw.targetRateLimitDegPerSec, config_.yaw.stickExpo);
+
   AttitudeCorrections corrections = {
       0,
       0,
-      mapStickToTargetAngle(pitchInput, config_.pitch.angle.targetAngleMaxDeg),
-      mapStickToTargetAngle(rollInput, config_.roll.angle.targetAngleMaxDeg),
+      0,
+      rawPitchTargetDeg,
+      rawRollTargetDeg,
       0.0f,
       0.0f,
+      rawYawTargetRateDegPerSec,
       0.0f,
   };
 
@@ -127,9 +174,25 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
     return corrections;
   }
 
+  filteredPitchTargetDeg_ = applySetpointFilter(filteredPitchTargetDeg_,
+                                                rawPitchTargetDeg,
+                                                state.dtSec,
+                                                config_.pitchRollSetpointTimeConstantSec);
+  filteredRollTargetDeg_ = applySetpointFilter(filteredRollTargetDeg_,
+                                               rawRollTargetDeg,
+                                               state.dtSec,
+                                               config_.pitchRollSetpointTimeConstantSec);
+  filteredYawTargetRateDegPerSec_ = applySetpointFilter(filteredYawTargetRateDegPerSec_,
+                                                        rawYawTargetRateDegPerSec,
+                                                        state.dtSec,
+                                                        config_.yawSetpointTimeConstantSec);
+
   corrections.controlBlend = controlBlend;
+  corrections.targetPitchDeg = filteredPitchTargetDeg_;
+  corrections.targetRollDeg = filteredRollTargetDeg_;
   corrections.targetPitchRateDegPerSec = computeTargetRate(corrections.targetPitchDeg, state.pitchDeg, config_.pitch.angle);
   corrections.targetRollRateDegPerSec = computeTargetRate(corrections.targetRollDeg, state.rollDeg, config_.roll.angle);
+  corrections.targetYawRateDegPerSec = filteredYawTargetRateDegPerSec_;
   corrections.pitch = computeRateCorrection(corrections.targetPitchRateDegPerSec,
                                             state.pitchRateDegPerSec,
                                             state.dtSec,
@@ -144,8 +207,16 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
                                            rollRateIntegral_,
                                            lastRollRateDegPerSec_,
                                            filteredRollRateDerivativeDegPerSecSq_);
+  corrections.yaw = computeRateCorrection(corrections.targetYawRateDegPerSec,
+                                          state.yawRateDegPerSec,
+                                          state.dtSec,
+                                          config_.yaw.rate,
+                                          yawRateIntegral_,
+                                          lastYawRateDegPerSec_,
+                                          filteredYawRateDerivativeDegPerSecSq_);
   corrections.pitch = static_cast<int>(lroundf(corrections.pitch * controlBlend));
   corrections.roll = static_cast<int>(lroundf(corrections.roll * controlBlend));
+  corrections.yaw = static_cast<int>(lroundf(corrections.yaw * controlBlend));
   return corrections;
 }
 
@@ -193,5 +264,13 @@ int AttitudeController::computeRateCorrection(float targetRateDegPerSec,
   float output = proportional + config.ki * integralState - derivative;
   output = app::clampValue(output, -outputLimit, outputLimit);
   return static_cast<int>(lroundf(output));
+}
+
+float AttitudeController::applySetpointFilter(float currentValue,
+                                              float targetValue,
+                                              float dtSec,
+                                              float timeConstantSec) const {
+  float alpha = computeFilterAlpha(dtSec, timeConstantSec);
+  return currentValue + (targetValue - currentValue) * alpha;
 }
 }

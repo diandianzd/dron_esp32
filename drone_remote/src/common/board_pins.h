@@ -51,22 +51,33 @@ static constexpr int8_t kYawMixLimit = 12;
 // otherwise the frame can shake because the controller is fighting friction.
 static constexpr uint8_t kControlMinThrottle = 32;
 static constexpr uint8_t kControlFullThrottle = 42;
+static constexpr uint8_t kArmAcceptMaxThrottle = 5;
+static constexpr bool kEnableMixerDesaturation = true;
 static constexpr float kPitchTargetAngleMaxDeg = 12.0f;
 static constexpr float kRollTargetAngleMaxDeg = 12.0f;
 static constexpr float kPitchRollStickExpo = 0.45f;
+static constexpr float kYawStickExpo = 0.30f;
+static constexpr float kPitchRollSetpointTimeConstantSec = 0.08f;
+static constexpr float kYawSetpointTimeConstantSec = 0.06f;
 static constexpr float kPitchAngleToRateKp = 4.8f;
 static constexpr float kRollAngleToRateKp = 4.8f;
 static constexpr float kPitchTargetRateLimitDegPerSec = 85.0f;
 static constexpr float kRollTargetRateLimitDegPerSec = 85.0f;
+static constexpr float kYawTargetRateLimitDegPerSec = 140.0f;
 static constexpr float kPitchRateKp = 0.17f;
 static constexpr float kPitchRateKi = 0.10f;
 static constexpr float kPitchRateKd = 0.0018f;
 static constexpr float kRollRateKp = 0.17f;
 static constexpr float kRollRateKi = 0.10f;
 static constexpr float kRollRateKd = 0.0018f;
+static constexpr float kYawRateKp = 0.10f;
+static constexpr float kYawRateKi = 0.08f;
+static constexpr float kYawRateKd = 0.0012f;
 static constexpr float kPitchRateIntegralLimit = 80.0f;
 static constexpr float kRollRateIntegralLimit = 80.0f;
+static constexpr float kYawRateIntegralLimit = 90.0f;
 static constexpr float kRateDerivativeFilterAlpha = 0.72f;
+static constexpr float kGyroRateFilterTimeConstantSec = 0.03f;
 static constexpr float kAngleResponseSoftZoneDeg = 3.0f;
 static constexpr float kAngleResponseHardZoneDeg = 12.0f;
 static constexpr float kAngleResponseMinScale = 0.55f;
@@ -86,6 +97,7 @@ static constexpr unsigned long kReceiverPacketPrintIntervalMs = 500;
 static constexpr bool kSwapPitchRoll = false;
 static constexpr bool kInvertPitch = false;
 static constexpr bool kInvertRoll = false;
+static constexpr bool kInvertYawRate = false;
 }
 
 namespace motor {
@@ -102,6 +114,9 @@ static constexpr int kPwmResolution = 16;
 static constexpr uint32_t kPulseMinUs = 1000;
 static constexpr uint32_t kPulseMaxUs = 2000;
 static constexpr uint8_t kArmedIdleThrottle = 1;
+static constexpr uint8_t kControlAuthorityIdleThrottle = 3;
+static constexpr float kOutputRiseRatePerSec = 180.0f;
+static constexpr float kOutputFallRatePerSec = 280.0f;
 static constexpr int8_t kMotorOutputBias[] = {0, 0, 0, 0};
 }
 }

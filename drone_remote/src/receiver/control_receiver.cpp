@@ -24,6 +24,20 @@ struct ImuSample {
   float gyroZDegPerSec;
 };
 
+enum class ReceiverState {
+  Startup,
+  Ready,
+  ArmBlocked,
+  Armed,
+  Failsafe,
+};
+
+enum class ArmBlockReason {
+  None,
+  ImuNotReady,
+  ThrottleHigh,
+};
+
 LightControlPacket lastPacket = {};
 volatile bool packetReceived = false;
 unsigned long lastPacketMs = 0;
@@ -34,14 +48,21 @@ bool imuReady = false;
 unsigned long lastImuPrintMs = 0;
 unsigned long lastPacketPrintMs = 0;
 unsigned long lastImuUpdateUs = 0;
+unsigned long lastMotorUpdateUs = 0;
 float pitchDeg = 0.0f;
 float rollDeg = 0.0f;
 float pitchRateDegPerSec = 0.0f;
 float rollRateDegPerSec = 0.0f;
+float yawRateDegPerSec = 0.0f;
 float lastImuDtSec = 0.0f;
 float gyroBiasX = 0.0f;
 float gyroBiasY = 0.0f;
 float gyroBiasZ = 0.0f;
+bool receiverArmed = false;
+bool lastArmRequest = false;
+ReceiverState receiverState = ReceiverState::Startup;
+ArmBlockReason armBlockReason = ArmBlockReason::None;
+float motorOutputState[app::motor::kCount] = {0.0f, 0.0f, 0.0f, 0.0f};
 receiver::AttitudeCorrections lastCorrections = {};
 receiver::AttitudeController attitudeController(receiver::defaultAttitudeControllerConfig());
 
@@ -50,6 +71,19 @@ constexpr uint8_t kMpuRegAccelStart = 0x3B;
 constexpr float kAccelScale = 16384.0f;
 constexpr float kGyroScale = 131.0f;
 constexpr int kImuWakeRetries = 5;
+
+float computeFilterAlpha(float dtSec, float timeConstantSec) {
+  if (dtSec <= 0.0f || timeConstantSec <= 0.0f) {
+    return 1.0f;
+  }
+
+  return app::clampValue(dtSec / (timeConstantSec + dtSec), 0.0f, 1.0f);
+}
+
+float lowPassStep(float currentValue, float targetValue, float dtSec, float timeConstantSec) {
+  float alpha = computeFilterAlpha(dtSec, timeConstantSec);
+  return currentValue + (targetValue - currentValue) * alpha;
+}
 
 void remapAttitudeToCraftFrame(float rawPitchDeg, float rawRollDeg, float &mappedPitchDeg, float &mappedRollDeg) {
   if (app::attitude::kSwapPitchRoll) {
@@ -93,6 +127,40 @@ void applyStaticAngleCorrections(float &pitchDegValue, float &rollDegValue) {
   applyLevelOffsets(pitchDegValue, rollDegValue);
 }
 
+float mapYawRateToCraftFrame(float rawYawRateDegPerSec) {
+  return app::attitude::kInvertYawRate ? -rawYawRateDegPerSec : rawYawRateDegPerSec;
+}
+
+const char *receiverStateName(ReceiverState state) {
+  switch (state) {
+    case ReceiverState::Startup:
+      return "STARTUP";
+    case ReceiverState::Ready:
+      return "READY";
+    case ReceiverState::ArmBlocked:
+      return "ARM_BLOCKED";
+    case ReceiverState::Armed:
+      return "ARMED";
+    case ReceiverState::Failsafe:
+      return "FAILSAFE";
+  }
+
+  return "UNKNOWN";
+}
+
+const char *armBlockReasonName(ArmBlockReason reason) {
+  switch (reason) {
+    case ArmBlockReason::None:
+      return "NONE";
+    case ArmBlockReason::ImuNotReady:
+      return "IMU_NOT_READY";
+    case ArmBlockReason::ThrottleHigh:
+      return "THROTTLE_HIGH";
+  }
+
+  return "UNKNOWN";
+}
+
 uint32_t throttleToDuty(uint8_t throttle) {
   uint32_t pulseUs = app::motor::kPulseMinUs +
       static_cast<uint32_t>(throttle) * (app::motor::kPulseMaxUs - app::motor::kPulseMinUs) / 100;
@@ -111,6 +179,109 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
 
 bool isLinkActive(unsigned long nowMs, unsigned long packetMs) {
   return packetMs != 0 && nowMs - packetMs < app::kLinkTimeoutMs;
+}
+
+bool canAcceptArm(const LightControlPacket &packet) {
+  return imuReady && packet.throttle <= app::attitude::kArmAcceptMaxThrottle;
+}
+
+ArmBlockReason getArmBlockReason(const LightControlPacket &packet) {
+  if (!imuReady) {
+    return ArmBlockReason::ImuNotReady;
+  }
+
+  if (packet.throttle > app::attitude::kArmAcceptMaxThrottle) {
+    return ArmBlockReason::ThrottleHigh;
+  }
+
+  return ArmBlockReason::None;
+}
+
+void setReceiverState(ReceiverState newState, ArmBlockReason newReason = ArmBlockReason::None) {
+  if (receiverState == newState && armBlockReason == newReason) {
+    return;
+  }
+
+  receiverState = newState;
+  armBlockReason = newReason;
+  Serial.print("receiver state -> ");
+  Serial.print(receiverStateName(receiverState));
+  if (armBlockReason != ArmBlockReason::None) {
+    Serial.print(" (");
+    Serial.print(armBlockReasonName(armBlockReason));
+    Serial.print(")");
+  }
+  Serial.println();
+}
+
+void resetMotorOutputState() {
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    motorOutputState[i] = 0.0f;
+  }
+  lastMotorUpdateUs = 0;
+}
+
+void applyMotorSlew(const uint8_t *targetOutput, uint8_t *slewedOutput) {
+  unsigned long nowUs = micros();
+  float dtSec = lastMotorUpdateUs == 0 ? 0.0f : (nowUs - lastMotorUpdateUs) / 1000000.0f;
+  lastMotorUpdateUs = nowUs;
+
+  if (dtSec <= 0.0f || dtSec > 0.2f) {
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      motorOutputState[i] = static_cast<float>(targetOutput[i]);
+      slewedOutput[i] = targetOutput[i];
+    }
+    return;
+  }
+
+  float riseLimit = app::motor::kOutputRiseRatePerSec * dtSec;
+  float fallLimit = app::motor::kOutputFallRatePerSec * dtSec;
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    float target = static_cast<float>(targetOutput[i]);
+    float delta = target - motorOutputState[i];
+    float stepLimit = delta >= 0.0f ? riseLimit : fallLimit;
+
+    if (fabsf(delta) <= stepLimit) {
+      motorOutputState[i] = target;
+    } else {
+      motorOutputState[i] += delta > 0.0f ? stepLimit : -stepLimit;
+    }
+
+    motorOutputState[i] = app::clampValue(motorOutputState[i], 0.0f, 100.0f);
+    slewedOutput[i] = static_cast<uint8_t>(lroundf(motorOutputState[i]));
+  }
+}
+
+void updateReceiverArmState(const LightControlPacket &packet, bool linkActive) {
+  if (!imuReady) {
+    receiverArmed = false;
+    lastArmRequest = false;
+    setReceiverState(ReceiverState::Startup, ArmBlockReason::ImuNotReady);
+    return;
+  }
+
+  bool armRequest = linkActive && packet.armed;
+
+  if (!armRequest) {
+    receiverArmed = false;
+    lastArmRequest = false;
+    setReceiverState(linkActive ? ReceiverState::Ready : ReceiverState::Failsafe);
+    return;
+  }
+
+  if (!lastArmRequest) {
+    if (canAcceptArm(packet)) {
+      receiverArmed = true;
+      setReceiverState(ReceiverState::Armed);
+    } else {
+      receiverArmed = false;
+      setReceiverState(ReceiverState::ArmBlocked, getArmBlockReason(packet));
+    }
+  } else if (receiverArmed) {
+    setReceiverState(ReceiverState::Armed);
+  }
+
+  lastArmRequest = true;
 }
 
 void snapshotPacketState(LightControlPacket &packet, unsigned long &packetMs, bool &hadNewPacket) {
@@ -268,7 +439,23 @@ void updateImuAttitude() {
   }
 
   lastImuDtSec = dt;
-  remapAttitudeToCraftFrame(sample.gyroYDegPerSec, sample.gyroXDegPerSec, pitchRateDegPerSec, rollRateDegPerSec);
+  float mappedPitchRateDegPerSec = 0.0f;
+  float mappedRollRateDegPerSec = 0.0f;
+  remapAttitudeToCraftFrame(sample.gyroYDegPerSec, sample.gyroXDegPerSec, mappedPitchRateDegPerSec, mappedRollRateDegPerSec);
+  float mappedYawRateDegPerSec = mapYawRateToCraftFrame(sample.gyroZDegPerSec);
+
+  pitchRateDegPerSec = lowPassStep(pitchRateDegPerSec,
+                                   mappedPitchRateDegPerSec,
+                                   dt,
+                                   app::attitude::kGyroRateFilterTimeConstantSec);
+  rollRateDegPerSec = lowPassStep(rollRateDegPerSec,
+                                  mappedRollRateDegPerSec,
+                                  dt,
+                                  app::attitude::kGyroRateFilterTimeConstantSec);
+  yawRateDegPerSec = lowPassStep(yawRateDegPerSec,
+                                 mappedYawRateDegPerSec,
+                                 dt,
+                                 app::attitude::kGyroRateFilterTimeConstantSec);
 
   float accelRollDeg = atan2f(sample.accelY, sample.accelZ) * 180.0f / PI;
   float accelPitchDeg = atan2f(-sample.accelX,
@@ -315,13 +502,68 @@ int applyMotorCompensation(int motorIndex, int motorOutput) {
   return app::clampValue(motorOutput, 0, 100);
 }
 
+void buildMixedOutputs(int throttle,
+                       const receiver::AttitudeCorrections &corrections,
+                       const int8_t *motorTrim,
+                       int *mixed) {
+  mixed[0] = throttle - corrections.pitch + corrections.roll - corrections.yaw + motorTrim[0];
+  mixed[1] = throttle - corrections.pitch - corrections.roll + corrections.yaw + motorTrim[1];
+  mixed[2] = throttle + corrections.pitch + corrections.roll + corrections.yaw + motorTrim[2];
+  mixed[3] = throttle + corrections.pitch - corrections.roll - corrections.yaw + motorTrim[3];
+}
+
+void desaturateMotorMix(int throttle,
+                        const receiver::AttitudeCorrections &corrections,
+                        const int8_t *motorTrim,
+                        int *mixed) {
+  buildMixedOutputs(throttle, corrections, motorTrim, mixed);
+
+  int minOutput = mixed[0];
+  int maxOutput = mixed[0];
+  for (int i = 1; i < app::motor::kCount; ++i) {
+    minOutput = min(minOutput, mixed[i]);
+    maxOutput = max(maxOutput, mixed[i]);
+  }
+
+  int range = maxOutput - minOutput;
+  if (range > 100) {
+    float scale = 100.0f / static_cast<float>(range);
+    receiver::AttitudeCorrections scaledCorrections = corrections;
+    scaledCorrections.pitch = static_cast<int>(lroundf(corrections.pitch * scale));
+    scaledCorrections.roll = static_cast<int>(lroundf(corrections.roll * scale));
+    scaledCorrections.yaw = static_cast<int>(lroundf(corrections.yaw * scale));
+    buildMixedOutputs(throttle, scaledCorrections, motorTrim, mixed);
+
+    minOutput = mixed[0];
+    maxOutput = mixed[0];
+    for (int i = 1; i < app::motor::kCount; ++i) {
+      minOutput = min(minOutput, mixed[i]);
+      maxOutput = max(maxOutput, mixed[i]);
+    }
+  }
+
+  int shift = 0;
+  if (maxOutput > 100) {
+    shift = 100 - maxOutput;
+  } else if (minOutput < 0) {
+    shift = -minOutput;
+  }
+
+  if (shift != 0) {
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      mixed[i] += shift;
+    }
+  }
+}
+
 receiver::AttitudeCorrections computePacketCorrections(const LightControlPacket &packet,
                                                        receiver::AttitudeController &controller) {
   return controller.update(packet.pitch,
+                           packet.yaw,
                            packet.roll,
                            packet.throttle,
                            imuReady,
-                           {pitchDeg, rollDeg, pitchRateDegPerSec, rollRateDegPerSec, lastImuDtSec});
+                           {pitchDeg, rollDeg, pitchRateDegPerSec, rollRateDegPerSec, yawRateDegPerSec, lastImuDtSec});
 }
 
 void mixActivePacketToMotors(const LightControlPacket &packet,
@@ -329,7 +571,11 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
                              uint8_t *output) {
   if (packet.throttle < app::attitude::kControlMinThrottle) {
     for (int i = 0; i < app::motor::kCount; ++i) {
-      int motorOutput = applyMotorCompensation(i, packet.throttle);
+      int motorOutput = packet.throttle;
+      if (packet.throttle > 0) {
+        motorOutput = max(motorOutput, static_cast<int>(app::motor::kControlAuthorityIdleThrottle));
+      }
+      motorOutput = applyMotorCompensation(i, motorOutput);
       if (motorOutput > 0) {
         motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
       }
@@ -339,16 +585,17 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
   }
 
   int throttle = packet.throttle;
-  int yaw = axisToThrottleDelta(packet.yaw, app::attitude::kYawMixLimit);
-  int mixed[app::motor::kCount] = {
-      throttle - corrections.pitch + corrections.roll - yaw,
-      throttle - corrections.pitch - corrections.roll + yaw,
-      throttle + corrections.pitch + corrections.roll + yaw,
-      throttle + corrections.pitch - corrections.roll - yaw,
-  };
+  if (throttle > 0) {
+    throttle = max(throttle, static_cast<int>(app::motor::kControlAuthorityIdleThrottle));
+  }
+  int mixed[app::motor::kCount] = {0, 0, 0, 0};
+  if (app::attitude::kEnableMixerDesaturation) {
+    desaturateMotorMix(throttle, corrections, packet.motorTrim, mixed);
+  } else {
+    buildMixedOutputs(throttle, corrections, packet.motorTrim, mixed);
+  }
 
   for (int i = 0; i < app::motor::kCount; ++i) {
-    mixed[i] += packet.motorTrim[i];
     int motorOutput = clampPercent(mixed[i]);
     motorOutput = applyMotorCompensation(i, motorOutput);
     if (motorOutput > 0) {
@@ -365,18 +612,19 @@ receiver::AttitudeCorrections simulatePacketToMotors(const LightControlPacket &p
   return previewCorrections;
 }
 
-void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
-  if (!packet.armed) {
+receiver::AttitudeCorrections mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
+  if (!receiverArmed) {
     attitudeController.reset();
     lastCorrections = {};
     for (int i = 0; i < app::motor::kCount; ++i) {
       output[i] = 0;
     }
-    return;
+    return lastCorrections;
   }
 
   lastCorrections = computePacketCorrections(packet, attitudeController);
   mixActivePacketToMotors(packet, lastCorrections, output);
+  return lastCorrections;
 }
 
 void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
@@ -394,8 +642,6 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
   lastPacketMs = receivedAtMs;
   packetReceived = true;
   portEXIT_CRITICAL(&packetStateMux);
-
-  digitalWrite(app::kLedPin, receivedPacket.armed ? HIGH : LOW);
 }
 }
 
@@ -411,6 +657,7 @@ bool setupControlReceiver() {
   }
 
   setAllMotors(0);
+  resetMotorOutputState();
   Serial.println("ESC PWM initialized on 4 channels");
 
   if (esp_now_init() != ESP_OK) {
@@ -429,19 +676,25 @@ void loopControlReceiver() {
   unsigned long packetMsSnapshot = 0;
   bool hadNewPacket = false;
   snapshotPacketState(packetSnapshot, packetMsSnapshot, hadNewPacket);
+  bool linkActive = isLinkActive(nowMs, packetMsSnapshot);
 
-  if (isLinkActive(nowMs, packetMsSnapshot)) {
-    uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
-    mixPacketToMotors(packetSnapshot, motorThrottle);
-    setMotorThrottles(motorThrottle);
+  updateReceiverArmState(packetSnapshot, linkActive);
+  digitalWrite(app::kLedPin, receiverArmed ? HIGH : LOW);
+
+  uint8_t requestedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
+  uint8_t appliedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
+  receiver::AttitudeCorrections appliedCorrections = {};
+
+  if (linkActive) {
+    appliedCorrections = mixPacketToMotors(packetSnapshot, requestedMotorThrottle);
+    applyMotorSlew(requestedMotorThrottle, appliedMotorThrottle);
+    setMotorThrottles(appliedMotorThrottle);
   }
 
   if (hadNewPacket) {
-    uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
-    mixPacketToMotors(packetSnapshot, motorThrottle);
     uint8_t simulatedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
-    receiver::AttitudeCorrections printedCorrections = lastCorrections;
-    bool hasSimulatedMotors = !packetSnapshot.armed;
+    receiver::AttitudeCorrections printedCorrections = appliedCorrections;
+    bool hasSimulatedMotors = !receiverArmed;
     if (hasSimulatedMotors) {
       printedCorrections = simulatePacketToMotors(packetSnapshot, simulatedMotorThrottle);
     }
@@ -468,10 +721,20 @@ void loopControlReceiver() {
       Serial.print(printedCorrections.targetPitchRateDegPerSec, 1);
       Serial.print(", targetRollRate=");
       Serial.print(printedCorrections.targetRollRateDegPerSec, 1);
+      Serial.print(", targetYawRate=");
+      Serial.print(printedCorrections.targetYawRateDegPerSec, 1);
       Serial.print(", blend=");
       Serial.print(printedCorrections.controlBlend, 2);
+      Serial.print(", state=");
+      Serial.print(receiverStateName(receiverState));
+      if (armBlockReason != ArmBlockReason::None) {
+        Serial.print("/");
+        Serial.print(armBlockReasonName(armBlockReason));
+      }
+      Serial.print(", armOk=");
+      Serial.print(receiverArmed);
       Serial.print(", motors=");
-      app::printNumericArray(Serial, motorThrottle, app::motor::kCount);
+      app::printNumericArray(Serial, appliedMotorThrottle, app::motor::kCount);
       if (hasSimulatedMotors) {
         Serial.print(", simMotors=");
         app::printNumericArray(Serial, simulatedMotorThrottle, app::motor::kCount);
@@ -481,7 +744,9 @@ void loopControlReceiver() {
       Serial.print(", pitchDeg=");
       Serial.print(pitchDeg, 2);
       Serial.print(", rollDeg=");
-      Serial.println(rollDeg, 2);
+      Serial.print(rollDeg, 2);
+      Serial.print(", yawRate=");
+      Serial.println(yawRateDegPerSec, 1);
     }
   }
 
@@ -490,12 +755,17 @@ void loopControlReceiver() {
     Serial.print("imu pitchDeg=");
     Serial.print(pitchDeg, 2);
     Serial.print(", rollDeg=");
-    Serial.println(rollDeg, 2);
+    Serial.print(rollDeg, 2);
+    Serial.print(", yawRate=");
+    Serial.println(yawRateDegPerSec, 1);
   }
 
-  if (!isLinkActive(nowMs, packetMsSnapshot) && packetMsSnapshot != 0) {
+  if (!linkActive && packetMsSnapshot != 0) {
     attitudeController.reset();
+    receiverArmed = false;
+    lastArmRequest = false;
     digitalWrite(app::kLedPin, LOW);
+    resetMotorOutputState();
     setAllMotors(0);
     if (!linkLostPrinted) {
       if (lastLinkLostPrintMs == 0 || nowMs - lastLinkLostPrintMs >= app::kLogPrintIntervalMs) {
