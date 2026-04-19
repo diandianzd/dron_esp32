@@ -66,6 +66,11 @@ void remapAttitudeToCraftFrame(float rawPitchDeg, float rawRollDeg, float &mappe
   }
 }
 
+void applyLevelOffsets(float &pitchDegValue, float &rollDegValue) {
+  pitchDegValue -= app::attitude::kPitchLevelOffsetDeg;
+  rollDegValue -= app::attitude::kRollLevelOffsetDeg;
+}
+
 uint32_t throttleToDuty(uint8_t throttle) {
   uint32_t pulseUs = app::motor::kPulseMinUs +
       static_cast<uint32_t>(throttle) * (app::motor::kPulseMaxUs - app::motor::kPulseMinUs) / 100;
@@ -200,6 +205,7 @@ bool setupImu() {
                              sqrtf(initialSample.accelY * initialSample.accelY + initialSample.accelZ * initialSample.accelZ)) *
       180.0f / PI;
   remapAttitudeToCraftFrame(rawPitchDeg, rawRollDeg, pitchDeg, rollDeg);
+  applyLevelOffsets(pitchDeg, rollDeg);
   lastImuUpdateUs = micros();
 
   Serial.print("MPU6050 ready on SDA=");
@@ -252,6 +258,7 @@ void updateImuAttitude() {
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelPitchDeg;
   rollDeg = app::attitude::kImuComplementaryAlpha * mappedGyroRollDeg +
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelRollDeg;
+    applyLevelOffsets(pitchDeg, rollDeg);
 }
 
 void setMotor(int index, uint8_t throttle) {
@@ -270,12 +277,35 @@ void setMotorThrottles(const uint8_t *throttles) {
   }
 }
 
+int applyMotorCompensation(int motorIndex, int motorOutput) {
+  if (motorOutput <= 0) {
+    return motorOutput;
+  }
+
+  motorOutput += app::motor::kMotorOutputBias[motorIndex];
+
+  return app::clampValue(motorOutput, 0, 100);
+}
+
 void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
   if (!packet.armed) {
     attitudeController.reset();
     lastCorrections = {};
     for (int i = 0; i < app::motor::kCount; ++i) {
       output[i] = 0;
+    }
+    return;
+  }
+
+  if (packet.throttle < app::attitude::kControlMinThrottle) {
+    attitudeController.reset();
+    lastCorrections = {};
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      int motorOutput = applyMotorCompensation(i, packet.throttle);
+      if (motorOutput > 0) {
+        motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
+      }
+      output[i] = static_cast<uint8_t>(motorOutput);
     }
     return;
   }
@@ -298,7 +328,8 @@ void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
   for (int i = 0; i < app::motor::kCount; ++i) {
     mixed[i] += packet.motorTrim[i];
     int motorOutput = clampPercent(mixed[i]);
-    if (packet.throttle >= app::attitude::kControlMinThrottle && motorOutput > 0) {
+    motorOutput = applyMotorCompensation(i, motorOutput);
+    if (motorOutput > 0) {
       motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
     }
     output[i] = static_cast<uint8_t>(motorOutput);

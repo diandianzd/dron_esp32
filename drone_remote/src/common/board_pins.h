@@ -52,14 +52,16 @@ static constexpr int8_t kYawMixLimit = 12;
 static constexpr uint8_t kControlMinThrottle = 32;
 static constexpr float kPitchTargetAngleMaxDeg = 18.0f;
 static constexpr float kRollTargetAngleMaxDeg = 18.0f;
-static constexpr float kPitchAngleKp = 0.85f;
-static constexpr float kPitchAngleKi = 0.15f;
-static constexpr float kPitchAngleKd = 0.10f;
-static constexpr float kRollAngleKp = 0.85f;
-static constexpr float kRollAngleKi = 0.15f;
-static constexpr float kRollAngleKd = 0.10f;
+static constexpr float kPitchAngleKp = 0.55f;
+static constexpr float kPitchAngleKi = 0.03f;
+static constexpr float kPitchAngleKd = 0.05f;
+static constexpr float kRollAngleKp = 0.55f;
+static constexpr float kRollAngleKi = 0.03f;
+static constexpr float kRollAngleKd = 0.05f;
 static constexpr float kPitchIntegralLimitDeg = 25.0f;
 static constexpr float kRollIntegralLimitDeg = 25.0f;
+static constexpr float kPitchLevelOffsetDeg = -1.8f;
+static constexpr float kRollLevelOffsetDeg = -0.5f;
 
 static constexpr int kImuSdaPin = 21;
 static constexpr int kImuSclPin = 22;
@@ -86,6 +88,7 @@ static constexpr int kPwmFreqHz = 50;
 static constexpr int kPwmResolution = 16;
 static constexpr uint32_t kPulseMinUs = 1000;
 static constexpr uint32_t kPulseMaxUs = 2000;
-static constexpr uint8_t kArmedIdleThrottle = 24;
+static constexpr uint8_t kArmedIdleThrottle = 5;
+static constexpr int8_t kMotorOutputBias[] = {0, 0, 3, 2};
 }
 }
