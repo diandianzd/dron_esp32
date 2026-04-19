@@ -288,19 +288,19 @@ int applyMotorCompensation(int motorIndex, int motorOutput) {
   return app::clampValue(motorOutput, 0, 100);
 }
 
-void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
-  if (!packet.armed) {
-    attitudeController.reset();
-    lastCorrections = {};
-    for (int i = 0; i < app::motor::kCount; ++i) {
-      output[i] = 0;
-    }
-    return;
-  }
+receiver::AttitudeCorrections computePacketCorrections(const LightControlPacket &packet,
+                                                       receiver::AttitudeController &controller) {
+  return controller.update(packet.pitch,
+                           packet.roll,
+                           packet.throttle,
+                           imuReady,
+                           {pitchDeg, rollDeg, pitchRateDegPerSec, rollRateDegPerSec, lastImuDtSec});
+}
 
+void mixActivePacketToMotors(const LightControlPacket &packet,
+                             const receiver::AttitudeCorrections &corrections,
+                             uint8_t *output) {
   if (packet.throttle < app::attitude::kControlMinThrottle) {
-    attitudeController.reset();
-    lastCorrections = {};
     for (int i = 0; i < app::motor::kCount; ++i) {
       int motorOutput = applyMotorCompensation(i, packet.throttle);
       if (motorOutput > 0) {
@@ -311,19 +311,13 @@ void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
     return;
   }
 
-  lastCorrections = attitudeController.update(packet.pitch,
-                                              packet.roll,
-                                              packet.throttle,
-                                              imuReady,
-                                              {pitchDeg, rollDeg, pitchRateDegPerSec, rollRateDegPerSec, lastImuDtSec});
-
   int throttle = packet.throttle;
   int yaw = axisToThrottleDelta(packet.yaw, app::attitude::kYawMixLimit);
   int mixed[app::motor::kCount] = {
-      throttle - lastCorrections.pitch + lastCorrections.roll - yaw,
-      throttle - lastCorrections.pitch - lastCorrections.roll + yaw,
-      throttle + lastCorrections.pitch + lastCorrections.roll + yaw,
-      throttle + lastCorrections.pitch - lastCorrections.roll - yaw,
+      throttle - corrections.pitch + corrections.roll - yaw,
+      throttle - corrections.pitch - corrections.roll + yaw,
+      throttle + corrections.pitch + corrections.roll + yaw,
+      throttle + corrections.pitch - corrections.roll - yaw,
   };
 
   for (int i = 0; i < app::motor::kCount; ++i) {
@@ -335,6 +329,27 @@ void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
     }
     output[i] = static_cast<uint8_t>(motorOutput);
   }
+}
+
+receiver::AttitudeCorrections simulatePacketToMotors(const LightControlPacket &packet, uint8_t *output) {
+  receiver::AttitudeController previewController(receiver::defaultAttitudeControllerConfig());
+  receiver::AttitudeCorrections previewCorrections = computePacketCorrections(packet, previewController);
+  mixActivePacketToMotors(packet, previewCorrections, output);
+  return previewCorrections;
+}
+
+void mixPacketToMotors(const LightControlPacket &packet, uint8_t *output) {
+  if (!packet.armed) {
+    attitudeController.reset();
+    lastCorrections = {};
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      output[i] = 0;
+    }
+    return;
+  }
+
+  lastCorrections = computePacketCorrections(packet, attitudeController);
+  mixActivePacketToMotors(packet, lastCorrections, output);
 }
 
 void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
@@ -387,6 +402,12 @@ void loopControlReceiver() {
 
     uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     mixPacketToMotors(lastPacket, motorThrottle);
+    uint8_t simulatedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
+    receiver::AttitudeCorrections printedCorrections = lastCorrections;
+    bool hasSimulatedMotors = !lastPacket.armed;
+    if (hasSimulatedMotors) {
+      printedCorrections = simulatePacketToMotors(lastPacket, simulatedMotorThrottle);
+    }
 
     if (nowMs - lastPacketPrintMs >= app::attitude::kReceiverPacketPrintIntervalMs) {
       lastPacketPrintMs = nowMs;
@@ -403,11 +424,15 @@ void loopControlReceiver() {
       Serial.print(", roll=");
       Serial.print(lastPacket.roll);
       Serial.print(", targetPitchDeg=");
-      Serial.print(lastCorrections.targetPitchDeg, 2);
+      Serial.print(printedCorrections.targetPitchDeg, 2);
       Serial.print(", targetRollDeg=");
-      Serial.print(lastCorrections.targetRollDeg, 2);
+      Serial.print(printedCorrections.targetRollDeg, 2);
       Serial.print(", motors=");
       app::printNumericArray(Serial, motorThrottle, app::motor::kCount);
+      if (hasSimulatedMotors) {
+        Serial.print(", simMotors=");
+        app::printNumericArray(Serial, simulatedMotorThrottle, app::motor::kCount);
+      }
       Serial.print(", trim=");
       printTrimValues(lastPacket.motorTrim);
       Serial.print(", pitchDeg=");

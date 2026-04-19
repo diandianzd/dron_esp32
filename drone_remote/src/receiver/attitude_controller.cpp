@@ -31,7 +31,10 @@ AxisPidConfig makeRollConfig() {
 }
 
 float mapStickToTargetAngle(int8_t stickInput, float targetAngleLimitDeg) {
-  return static_cast<float>(stickInput) * targetAngleLimitDeg / 100.0f;
+  float normalizedInput = static_cast<float>(stickInput) / 100.0f;
+  float expoInput = normalizedInput * (1.0f - app::attitude::kPitchRollStickExpo) +
+      normalizedInput * normalizedInput * normalizedInput * app::attitude::kPitchRollStickExpo;
+  return expoInput * targetAngleLimitDeg;
 }
 
 AttitudeControllerConfig defaultAttitudeControllerConfig() {
