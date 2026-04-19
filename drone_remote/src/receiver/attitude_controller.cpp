@@ -7,6 +7,22 @@
 
 namespace receiver {
 namespace {
+float computeAngleResponseScale(float angleErrorDeg) {
+  float magnitude = fabsf(angleErrorDeg);
+  if (magnitude <= app::attitude::kAngleResponseSoftZoneDeg) {
+    return app::attitude::kAngleResponseMinScale;
+  }
+
+  if (magnitude >= app::attitude::kAngleResponseHardZoneDeg) {
+    return app::attitude::kAngleResponseMaxScale;
+  }
+
+  float span = app::attitude::kAngleResponseHardZoneDeg - app::attitude::kAngleResponseSoftZoneDeg;
+  float progress = (magnitude - app::attitude::kAngleResponseSoftZoneDeg) / span;
+  return app::attitude::kAngleResponseMinScale +
+      (app::attitude::kAngleResponseMaxScale - app::attitude::kAngleResponseMinScale) * progress;
+}
+
 AxisPidConfig makePitchConfig() {
   return {
       app::attitude::kPitchTargetAngleMaxDeg,
@@ -92,11 +108,13 @@ int AttitudeController::computeAxisCorrection(float targetAngleDeg,
                                               const AxisPidConfig &config,
                                               float &integralStateDeg) const {
   float angleErrorDeg = targetAngleDeg - measuredAngleDeg;
+  float responseScale = computeAngleResponseScale(angleErrorDeg);
   integralStateDeg += angleErrorDeg * dtSec;
   integralStateDeg = app::clampValue(integralStateDeg, -config.integralLimitDeg, config.integralLimitDeg);
 
-  float output = config.kp * angleErrorDeg + config.ki * integralStateDeg - config.kd * measuredRateDegPerSec;
-  output = app::clampValue(output, -static_cast<float>(config.outputLimit), static_cast<float>(config.outputLimit));
+  float output = config.kp * responseScale * angleErrorDeg + config.ki * integralStateDeg - config.kd * measuredRateDegPerSec;
+  float dynamicOutputLimit = static_cast<float>(config.outputLimit) * responseScale;
+  output = app::clampValue(output, -dynamicOutputLimit, dynamicOutputLimit);
   return static_cast<int>(lroundf(output));
 }
 }

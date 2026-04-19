@@ -44,8 +44,8 @@ static constexpr int8_t kTrimLimit = 20;
 }
 
 namespace attitude {
-static constexpr int8_t kPitchMixLimit = 18;
-static constexpr int8_t kRollMixLimit = 18;
+static constexpr int8_t kPitchMixLimit = 16;
+static constexpr int8_t kRollMixLimit = 16;
 static constexpr int8_t kYawMixLimit = 12;
 // Keep attitude closed-loop disabled while the craft is still on the ground,
 // otherwise the frame can shake because the controller is fighting friction.
@@ -53,14 +53,18 @@ static constexpr uint8_t kControlMinThrottle = 32;
 static constexpr float kPitchTargetAngleMaxDeg = 12.0f;
 static constexpr float kRollTargetAngleMaxDeg = 12.0f;
 static constexpr float kPitchRollStickExpo = 0.45f;
-static constexpr float kPitchAngleKp = 0.55f;
-static constexpr float kPitchAngleKi = 0.03f;
-static constexpr float kPitchAngleKd = 0.05f;
-static constexpr float kRollAngleKp = 0.55f;
-static constexpr float kRollAngleKi = 0.03f;
-static constexpr float kRollAngleKd = 0.05f;
+static constexpr float kPitchAngleKp = 0.45f;
+static constexpr float kPitchAngleKi = 0.02f;
+static constexpr float kPitchAngleKd = 0.04f;
+static constexpr float kRollAngleKp = 0.45f;
+static constexpr float kRollAngleKi = 0.02f;
+static constexpr float kRollAngleKd = 0.04f;
 static constexpr float kPitchIntegralLimitDeg = 25.0f;
 static constexpr float kRollIntegralLimitDeg = 25.0f;
+static constexpr float kAngleResponseSoftZoneDeg = 3.0f;
+static constexpr float kAngleResponseHardZoneDeg = 12.0f;
+static constexpr float kAngleResponseMinScale = 0.55f;
+static constexpr float kAngleResponseMaxScale = 1.25f;
 static constexpr float kPitchAngleShiftDeg = 0.0f;
 static constexpr float kRollAngleShiftDeg = 0.0f;
 static constexpr float kPitchLevelOffsetDeg = -1.8f;
