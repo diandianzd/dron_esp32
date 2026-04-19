@@ -590,13 +590,7 @@ void setMotorThrottles(const uint8_t *throttles) {
   }
 }
 
-int applyMotorCompensation(int motorIndex, int motorOutput) {
-  if (motorOutput <= 0) {
-    return motorOutput;
-  }
-
-  motorOutput += app::motor::kMotorOutputBias[motorIndex];
-
+int applyMotorOutputLimit(int motorOutput) {
   return app::clampValue(motorOutput, 0, 100);
 }
 
@@ -604,10 +598,14 @@ void buildMixedOutputs(int throttle,
                        const receiver::AttitudeCorrections &corrections,
                        const int8_t *motorTrim,
                        int *mixed) {
-  mixed[0] = throttle - corrections.pitch + corrections.roll - corrections.yaw + motorTrim[0];
-  mixed[1] = throttle - corrections.pitch - corrections.roll + corrections.yaw + motorTrim[1];
-  mixed[2] = throttle + corrections.pitch + corrections.roll + corrections.yaw + motorTrim[2];
-  mixed[3] = throttle + corrections.pitch - corrections.roll - corrections.yaw + motorTrim[3];
+  mixed[0] = throttle - corrections.pitch + corrections.roll - corrections.yaw +
+      motorTrim[0] + app::motor::kMotorOutputBias[0];
+  mixed[1] = throttle - corrections.pitch - corrections.roll + corrections.yaw +
+      motorTrim[1] + app::motor::kMotorOutputBias[1];
+  mixed[2] = throttle + corrections.pitch + corrections.roll + corrections.yaw +
+      motorTrim[2] + app::motor::kMotorOutputBias[2];
+  mixed[3] = throttle + corrections.pitch - corrections.roll - corrections.yaw +
+      motorTrim[3] + app::motor::kMotorOutputBias[3];
 }
 
 void desaturateMotorMix(int throttle,
@@ -669,11 +667,11 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
                              uint8_t *output) {
   if (packet.throttle < app::attitude::kControlMinThrottle) {
     for (int i = 0; i < app::motor::kCount; ++i) {
-      int motorOutput = packet.throttle;
+      int motorOutput = packet.throttle + packet.motorTrim[i] + app::motor::kMotorOutputBias[i];
       if (packet.throttle > 0) {
         motorOutput = max(motorOutput, static_cast<int>(app::motor::kControlAuthorityIdleThrottle));
       }
-      motorOutput = applyMotorCompensation(i, motorOutput);
+      motorOutput = applyMotorOutputLimit(motorOutput);
       if (motorOutput > 0) {
         motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
       }
@@ -695,7 +693,7 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
 
   for (int i = 0; i < app::motor::kCount; ++i) {
     int motorOutput = clampPercent(mixed[i]);
-    motorOutput = applyMotorCompensation(i, motorOutput);
+    motorOutput = applyMotorOutputLimit(motorOutput);
     if (motorOutput > 0) {
       motorOutput = app::clampValue(motorOutput, static_cast<int>(app::motor::kArmedIdleThrottle), 100);
     }

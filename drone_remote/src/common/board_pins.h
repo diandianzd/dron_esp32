@@ -49,8 +49,8 @@ static constexpr int8_t kRollMixLimit = 16;
 static constexpr int8_t kYawMixLimit = 12;
 // Keep attitude closed-loop disabled while the craft is still on the ground,
 // otherwise the frame can shake because the controller is fighting friction.
-static constexpr uint8_t kControlMinThrottle = 32;
-static constexpr uint8_t kControlFullThrottle = 45;
+static constexpr uint8_t kControlMinThrottle = 12;
+static constexpr uint8_t kControlFullThrottle = 22;
 static constexpr uint8_t kArmAcceptMaxThrottle = 5;
 static constexpr bool kEnableMixerDesaturation = true;
 static constexpr float kPitchTargetAngleMaxDeg = 12.0f;
