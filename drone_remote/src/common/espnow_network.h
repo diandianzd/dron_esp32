@@ -5,8 +5,8 @@
 namespace app {
 static constexpr uint8_t kBroadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 static constexpr uint8_t kEspNowChannel = 1;
-static constexpr unsigned long kReceiverHelloIntervalMs = 200;
-static constexpr unsigned long kReceiverHelloTimeoutMs = 1500;
+static constexpr unsigned long kReceiverHelloIntervalMs = 100;
+static constexpr unsigned long kReceiverHelloTimeoutMs = 5000;
 
 enum class LinkPeerPacketType : uint8_t {
 	ReceiverHello = 0xA1,

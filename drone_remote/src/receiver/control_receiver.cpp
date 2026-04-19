@@ -204,7 +204,15 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
 }
 
 unsigned long packetAgeMs(unsigned long nowMs, unsigned long packetMs) {
-  return packetMs == 0 ? ULONG_MAX : (nowMs - packetMs);
+  if (packetMs == 0) {
+    return ULONG_MAX;
+  }
+
+  if (packetMs > nowMs) {
+    return 0;
+  }
+
+  return nowMs - packetMs;
 }
 
 bool isLinkFresh(unsigned long packetAgeMsValue) {
@@ -852,13 +860,13 @@ bool setupControlReceiver() {
 }
 
 void loopControlReceiver() {
-  unsigned long nowMs = millis();
   updateImuAttitude();
 
   LightControlPacket packetSnapshot = {};
   unsigned long packetMsSnapshot = 0;
   bool hadNewPacket = false;
   snapshotPacketState(packetSnapshot, packetMsSnapshot, hadNewPacket);
+  unsigned long nowMs = millis();
   unsigned long currentPacketAgeMs = packetAgeMs(nowMs, packetMsSnapshot);
   LinkState linkState = classifyLinkState(currentPacketAgeMs);
   LightControlPacket activePacket = makeActiveControlPacket(packetSnapshot, linkState, currentPacketAgeMs);

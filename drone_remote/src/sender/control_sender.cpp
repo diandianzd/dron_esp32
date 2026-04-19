@@ -21,6 +21,7 @@ unsigned long lastReceiverHelloMs = 0;
 uint32_t packetSequence = 0;
 bool sendOk = false;
 bool hasBoundReceiver = false;
+uint8_t consecutiveSendErrors = 0;
 Preferences preferences;
 uint8_t receiverMac[6] = {0, 0, 0, 0, 0, 0};
 
@@ -351,6 +352,7 @@ void bindReceiverMac(const uint8_t *mac) {
   memcpy(receiverMac, mac, 6);
   hasBoundReceiver = true;
   lastReceiverHelloMs = millis();
+  consecutiveSendErrors = 0;
 }
 
 void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
@@ -484,6 +486,20 @@ void loopControlSender() {
   LightControlPacket packet = buildPacket(nowMs);
   const uint8_t *targetMac = hasBoundReceiver ? receiverMac : app::kBroadcastAddress;
   esp_err_t result = esp_now_send(targetMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+  if (result != ESP_OK) {
+    ++consecutiveSendErrors;
+  } else {
+    consecutiveSendErrors = 0;
+  }
+
+  if (hasBoundReceiver && result == ESP_OK) {
+    esp_now_send(targetMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+  }
+
+  if (hasBoundReceiver && consecutiveSendErrors >= 3) {
+    hasBoundReceiver = false;
+    consecutiveSendErrors = 0;
+  }
 
   digitalWrite(app::kLedPin, packet.armed ? HIGH : LOW);
   logPacket(packet, result, nowMs);
