@@ -61,6 +61,8 @@ static constexpr float kRollAngleKi = 0.03f;
 static constexpr float kRollAngleKd = 0.05f;
 static constexpr float kPitchIntegralLimitDeg = 25.0f;
 static constexpr float kRollIntegralLimitDeg = 25.0f;
+static constexpr float kPitchAngleShiftDeg = 0.0f;
+static constexpr float kRollAngleShiftDeg = 0.0f;
 static constexpr float kPitchLevelOffsetDeg = -1.8f;
 static constexpr float kRollLevelOffsetDeg = -0.5f;
 
@@ -90,6 +92,6 @@ static constexpr int kPwmResolution = 16;
 static constexpr uint32_t kPulseMinUs = 1000;
 static constexpr uint32_t kPulseMaxUs = 2000;
 static constexpr uint8_t kArmedIdleThrottle = 1;
-static constexpr int8_t kMotorOutputBias[] = {0, 0, 35, 2};
+static constexpr int8_t kMotorOutputBias[] = {0, 0, 30, 0};
 }
 }

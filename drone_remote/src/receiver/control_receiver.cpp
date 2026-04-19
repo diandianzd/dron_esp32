@@ -27,6 +27,7 @@ struct ImuSample {
 LightControlPacket lastPacket = {};
 volatile bool packetReceived = false;
 unsigned long lastPacketMs = 0;
+portMUX_TYPE packetStateMux = portMUX_INITIALIZER_UNLOCKED;
 bool linkLostPrinted = false;
 unsigned long lastLinkLostPrintMs = 0;
 bool imuReady = false;
@@ -67,9 +68,29 @@ void remapAttitudeToCraftFrame(float rawPitchDeg, float rawRollDeg, float &mappe
   }
 }
 
+float wrapAngle180(float angleDeg) {
+  while (angleDeg > 180.0f) {
+    angleDeg -= 360.0f;
+  }
+  while (angleDeg < -180.0f) {
+    angleDeg += 360.0f;
+  }
+  return angleDeg;
+}
+
+void applyAngleShifts(float &pitchDegValue, float &rollDegValue) {
+  pitchDegValue = wrapAngle180(pitchDegValue + app::attitude::kPitchAngleShiftDeg);
+  rollDegValue = wrapAngle180(rollDegValue + app::attitude::kRollAngleShiftDeg);
+}
+
 void applyLevelOffsets(float &pitchDegValue, float &rollDegValue) {
   pitchDegValue -= app::attitude::kPitchLevelOffsetDeg;
   rollDegValue -= app::attitude::kRollLevelOffsetDeg;
+}
+
+void applyStaticAngleCorrections(float &pitchDegValue, float &rollDegValue) {
+  applyAngleShifts(pitchDegValue, rollDegValue);
+  applyLevelOffsets(pitchDegValue, rollDegValue);
 }
 
 uint32_t throttleToDuty(uint8_t throttle) {
@@ -88,8 +109,17 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
   return static_cast<int>(input) * limit / 100;
 }
 
-bool isLinkActive(unsigned long nowMs) {
-  return lastPacketMs != 0 && nowMs - lastPacketMs < app::kLinkTimeoutMs;
+bool isLinkActive(unsigned long nowMs, unsigned long packetMs) {
+  return packetMs != 0 && nowMs - packetMs < app::kLinkTimeoutMs;
+}
+
+void snapshotPacketState(LightControlPacket &packet, unsigned long &packetMs, bool &hadNewPacket) {
+  portENTER_CRITICAL(&packetStateMux);
+  packet = lastPacket;
+  packetMs = lastPacketMs;
+  hadNewPacket = packetReceived;
+  packetReceived = false;
+  portEXIT_CRITICAL(&packetStateMux);
 }
 
 void printTrimValues(const int8_t *trimValues) {
@@ -206,7 +236,7 @@ bool setupImu() {
                              sqrtf(initialSample.accelY * initialSample.accelY + initialSample.accelZ * initialSample.accelZ)) *
       180.0f / PI;
   remapAttitudeToCraftFrame(rawPitchDeg, rawRollDeg, pitchDeg, rollDeg);
-  applyLevelOffsets(pitchDeg, rollDeg);
+  applyStaticAngleCorrections(pitchDeg, rollDeg);
   lastImuUpdateUs = micros();
 
   Serial.print("MPU6050 ready on SDA=");
@@ -251,15 +281,12 @@ void updateImuAttitude() {
   float mappedAccelRollDeg = 0.0f;
   remapAttitudeToCraftFrame(accelPitchDeg, accelRollDeg, mappedAccelPitchDeg, mappedAccelRollDeg);
 
-  float mappedGyroPitchDeg = 0.0f;
-  float mappedGyroRollDeg = 0.0f;
-  remapAttitudeToCraftFrame(gyroIntegratedPitchDeg, gyroIntegratedRollDeg, mappedGyroPitchDeg, mappedGyroRollDeg);
+  applyStaticAngleCorrections(mappedAccelPitchDeg, mappedAccelRollDeg);
 
-  pitchDeg = app::attitude::kImuComplementaryAlpha * mappedGyroPitchDeg +
+  pitchDeg = app::attitude::kImuComplementaryAlpha * gyroIntegratedPitchDeg +
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelPitchDeg;
-  rollDeg = app::attitude::kImuComplementaryAlpha * mappedGyroRollDeg +
+  rollDeg = app::attitude::kImuComplementaryAlpha * gyroIntegratedRollDeg +
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelRollDeg;
-    applyLevelOffsets(pitchDeg, rollDeg);
 }
 
 void setMotor(int index, uint8_t throttle) {
@@ -358,10 +385,17 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
     return;
   }
 
-  memcpy(&lastPacket, incomingData, sizeof(lastPacket));
-  lastPacketMs = millis();
+  LightControlPacket receivedPacket = {};
+  memcpy(&receivedPacket, incomingData, sizeof(receivedPacket));
+  unsigned long receivedAtMs = millis();
+
+  portENTER_CRITICAL(&packetStateMux);
+  lastPacket = receivedPacket;
+  lastPacketMs = receivedAtMs;
   packetReceived = true;
-  digitalWrite(app::kLedPin, lastPacket.armed ? HIGH : LOW);
+  portEXIT_CRITICAL(&packetStateMux);
+
+  digitalWrite(app::kLedPin, receivedPacket.armed ? HIGH : LOW);
 }
 }
 
@@ -391,38 +425,41 @@ void loopControlReceiver() {
   unsigned long nowMs = millis();
   updateImuAttitude();
 
-  if (isLinkActive(nowMs)) {
+  LightControlPacket packetSnapshot = {};
+  unsigned long packetMsSnapshot = 0;
+  bool hadNewPacket = false;
+  snapshotPacketState(packetSnapshot, packetMsSnapshot, hadNewPacket);
+
+  if (isLinkActive(nowMs, packetMsSnapshot)) {
     uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
-    mixPacketToMotors(lastPacket, motorThrottle);
+    mixPacketToMotors(packetSnapshot, motorThrottle);
     setMotorThrottles(motorThrottle);
   }
 
-  if (packetReceived) {
-    packetReceived = false;
-
+  if (hadNewPacket) {
     uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
-    mixPacketToMotors(lastPacket, motorThrottle);
+    mixPacketToMotors(packetSnapshot, motorThrottle);
     uint8_t simulatedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     receiver::AttitudeCorrections printedCorrections = lastCorrections;
-    bool hasSimulatedMotors = !lastPacket.armed;
+    bool hasSimulatedMotors = !packetSnapshot.armed;
     if (hasSimulatedMotors) {
-      printedCorrections = simulatePacketToMotors(lastPacket, simulatedMotorThrottle);
+      printedCorrections = simulatePacketToMotors(packetSnapshot, simulatedMotorThrottle);
     }
 
     if (nowMs - lastPacketPrintMs >= app::attitude::kReceiverPacketPrintIntervalMs) {
       lastPacketPrintMs = nowMs;
       Serial.print("recv seq=");
-      Serial.print(lastPacket.sequence);
+      Serial.print(packetSnapshot.sequence);
       Serial.print(", armed=");
-      Serial.print(lastPacket.armed);
+      Serial.print(packetSnapshot.armed);
       Serial.print(", throttle=");
-      Serial.print(lastPacket.throttle);
+      Serial.print(packetSnapshot.throttle);
       Serial.print(", yaw=");
-      Serial.print(lastPacket.yaw);
+      Serial.print(packetSnapshot.yaw);
       Serial.print(", pitch=");
-      Serial.print(lastPacket.pitch);
+      Serial.print(packetSnapshot.pitch);
       Serial.print(", roll=");
-      Serial.print(lastPacket.roll);
+      Serial.print(packetSnapshot.roll);
       Serial.print(", targetPitchDeg=");
       Serial.print(printedCorrections.targetPitchDeg, 2);
       Serial.print(", targetRollDeg=");
@@ -434,7 +471,7 @@ void loopControlReceiver() {
         app::printNumericArray(Serial, simulatedMotorThrottle, app::motor::kCount);
       }
       Serial.print(", trim=");
-      printTrimValues(lastPacket.motorTrim);
+      printTrimValues(packetSnapshot.motorTrim);
       Serial.print(", pitchDeg=");
       Serial.print(pitchDeg, 2);
       Serial.print(", rollDeg=");
@@ -450,7 +487,7 @@ void loopControlReceiver() {
     Serial.println(rollDeg, 2);
   }
 
-  if (!isLinkActive(nowMs) && lastPacketMs != 0) {
+  if (!isLinkActive(nowMs, packetMsSnapshot) && packetMsSnapshot != 0) {
     attitudeController.reset();
     digitalWrite(app::kLedPin, LOW);
     setAllMotors(0);
