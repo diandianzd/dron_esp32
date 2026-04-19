@@ -6,7 +6,7 @@
 #include "common/board_pins.h"
 #include "common/device_role.h"
 #include "receiver/control_receiver.h"
-#include "remote/control_sender.h"
+#include "sender/control_sender.h"
 
 namespace {
 bool appReady = false;
@@ -27,7 +27,7 @@ void setupApplication() {
   Serial.print("Local MAC: ");
   Serial.println(WiFi.macAddress());
 
-#if DEVICE_ROLE_REMOTE
+#if DEVICE_ROLE_SENDER
   appReady = setupControlSender();
 #else
   appReady = setupControlReceiver();
@@ -48,7 +48,7 @@ void loopApplication() {
     return;
   }
 
-#if DEVICE_ROLE_REMOTE
+#if DEVICE_ROLE_SENDER
   loopControlSender();
 #else
   loopControlReceiver();

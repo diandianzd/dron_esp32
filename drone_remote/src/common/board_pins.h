@@ -9,7 +9,7 @@
 namespace app {
 static constexpr int kLedPin = LED_BUILTIN;
 
-namespace remote {
+namespace sender {
 // Use ADC1 pins so analog reads remain stable while Wi-Fi/ESP-NOW is active.
 static constexpr int kLeftStickXPin = 32;    // yaw
 static constexpr int kLeftStickYPin = 33;    // throttle

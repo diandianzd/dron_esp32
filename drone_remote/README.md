@@ -13,7 +13,7 @@
 
 ## PlatformIO 环境
 
-- `remote`：发送端
+- `sender`：发送端
 - `receiver`：接收端
 
 默认环境是 [platformio.ini](platformio.ini#L7) 的 `receiver`。
@@ -22,7 +22,7 @@
 
 发送端：
 
-- 选择 `remote` 环境编译/烧录
+- 选择 `sender` 环境编译/烧录
 
 接收端：
 
@@ -30,8 +30,8 @@
 
 两者共用同一个入口，但角色逻辑已经拆分到独立目录，区别仍然只在 `platformio.ini` 里的 `build_flags`：
 
-- `DEVICE_ROLE_REMOTE=1` -> 遥控端
-- `DEVICE_ROLE_REMOTE=0` -> 被控端
+- `DEVICE_ROLE_SENDER=1` -> 遥控端
+- `DEVICE_ROLE_SENDER=0` -> 被控端
 
 ## 推荐接线
 
@@ -119,7 +119,7 @@
 - 首次测试务必先拆桨
 - 先观察串口输出是否正常，再连接电机
 - 给接收端上电并完成 MPU6050 校准时，请保持机体静止
-- 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `app::remote::kInvertThrottle`、`app::remote::kInvertYaw`、`app::remote::kInvertPitch`、`app::remote::kInvertRoll`
+- 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `app::sender::kInvertThrottle`、`app::sender::kInvertYaw`、`app::sender::kInvertPitch`、`app::sender::kInvertRoll`
 - 如果偏航方向不对，通常需要调整接收端混控符号或电机旋转方向
 - 若遥控端断开超过 1 秒，接收端会自动停机
 
@@ -138,7 +138,7 @@ src/
 │   ├── espnow_network.h
 │   ├── math_utils.h
 │   └── serial_print_utils.h
-├── remote/               # 遥控端逻辑
+├── sender/               # 遥控端逻辑
 │   ├── control_sender.h
 │   └── control_sender.cpp
 └── receiver/             # 接收端逻辑
@@ -155,6 +155,6 @@ src/
 - `common/math_utils.h`：负责通用数值工具。
 - `common/serial_print_utils.h`：负责串口数组打印工具。
 - `common/app_timing.h`：负责发送周期与超时配置。
-- `remote/control_sender.*`：维护控制包发送逻辑。
+- `sender/control_sender.*`：维护控制包发送逻辑。
 - `receiver/attitude_controller.*`：维护姿态闭环控制。
 - `receiver/control_receiver.*`：维护控制包接收、IMU 更新与电机输出。

@@ -1,4 +1,4 @@
-#include "remote/control_sender.h"
+#include "sender/control_sender.h"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -21,7 +21,7 @@ uint32_t packetSequence = 0;
 bool sendOk = false;
 Preferences preferences;
 
-constexpr const char *kPreferencesNamespace = "remote_ctl";
+constexpr const char *kPreferencesNamespace = "sender_ctl";
 constexpr const char *kPreferencesTrimKey = "motor_trim";
 
 struct DebouncedButtonState {
@@ -40,14 +40,14 @@ struct AxisCenters {
 };
 
 AxisCenters axisCenters = {
-    app::remote::kAdcCenter,
-    app::remote::kAdcCenter,
-    app::remote::kAdcCenter,
-    app::remote::kAdcCenter,
+    app::sender::kAdcCenter,
+    app::sender::kAdcCenter,
+    app::sender::kAdcCenter,
+    app::sender::kAdcCenter,
 };
 
-DebouncedButtonState armButton = {app::remote::kArmButtonPin, false, false, false, 0};
-DebouncedButtonState trimButton = {app::remote::kTrimButtonPin, false, false, false, 0};
+DebouncedButtonState armButton = {app::sender::kArmButtonPin, false, false, false, 0};
+DebouncedButtonState trimButton = {app::sender::kTrimButtonPin, false, false, false, 0};
 
 bool armed = false;
 bool trimModeActive = false;
@@ -59,8 +59,8 @@ int8_t motorTrim[app::motor::kCount] = {0, 0, 0, 0};
 
 int8_t clampTrim(int value) {
   return static_cast<int8_t>(app::clampValue(value,
-                                             -static_cast<int>(app::remote::kTrimLimit),
-                                             static_cast<int>(app::remote::kTrimLimit)));
+                                             -static_cast<int>(app::sender::kTrimLimit),
+                                             static_cast<int>(app::sender::kTrimLimit)));
 }
 
 void sanitizeMotorTrimValues() {
@@ -110,14 +110,14 @@ void resetStoredConfig() {
 }
 
 void registerTrimShortPress(unsigned long nowMs) {
-  if (trimResetWindowStartedMs == 0 || nowMs - trimResetWindowStartedMs > app::remote::kConfigResetWindowMs) {
+  if (trimResetWindowStartedMs == 0 || nowMs - trimResetWindowStartedMs > app::sender::kConfigResetWindowMs) {
     trimResetWindowStartedMs = nowMs;
     trimShortPressCount = 1;
   } else {
     ++trimShortPressCount;
   }
 
-  if (trimShortPressCount >= app::remote::kConfigResetPressCount) {
+  if (trimShortPressCount >= app::sender::kConfigResetPressCount) {
     resetStoredConfig();
   }
 }
@@ -137,12 +137,12 @@ int readAverageAnalog(int pin, int samples) {
 
 int8_t normalizeCenteredAxis(int rawValue, int centerValue, bool invert) {
   int delta = rawValue - centerValue;
-  int maxMagnitude = delta >= 0 ? (app::remote::kAdcMax - centerValue) : (centerValue - app::remote::kAdcMin);
+  int maxMagnitude = delta >= 0 ? (app::sender::kAdcMax - centerValue) : (centerValue - app::sender::kAdcMin);
   if (maxMagnitude <= 0) {
     return 0;
   }
 
-  int deadzone = maxMagnitude * app::remote::kAxisDeadzonePercent / 100;
+  int deadzone = maxMagnitude * app::sender::kAxisDeadzonePercent / 100;
   int magnitude = abs(delta);
   if (magnitude <= deadzone) {
     return 0;
@@ -163,11 +163,11 @@ int8_t normalizeCenteredAxis(int rawValue, int centerValue, bool invert) {
 }
 
 uint8_t normalizeThrottleAxis(int rawValue, bool invert) {
-  int adjusted = invert ? (app::remote::kAdcMax - rawValue) : rawValue;
-  adjusted = app::clampValue(adjusted, app::remote::kAdcMin, app::remote::kAdcMax);
+  int adjusted = invert ? (app::sender::kAdcMax - rawValue) : rawValue;
+  adjusted = app::clampValue(adjusted, app::sender::kAdcMin, app::sender::kAdcMax);
 
-  int threshold = (app::remote::kAdcMax - app::remote::kAdcMin) * app::remote::kThrottleDeadzonePercent / 100;
-  int calibratedCenter = app::clampValue(axisCenters.throttle, app::remote::kAdcMin + threshold, app::remote::kAdcMax);
+  int threshold = (app::sender::kAdcMax - app::sender::kAdcMin) * app::sender::kThrottleDeadzonePercent / 100;
+  int calibratedCenter = app::clampValue(axisCenters.throttle, app::sender::kAdcMin + threshold, app::sender::kAdcMax);
 
   if (adjusted <= threshold) {
     return 0;
@@ -176,28 +176,28 @@ uint8_t normalizeThrottleAxis(int rawValue, bool invert) {
   if (adjusted <= calibratedCenter) {
     int lowerSpan = calibratedCenter - threshold;
     if (lowerSpan <= 0) {
-      return app::remote::kThrottleCenterValue;
+      return app::sender::kThrottleCenterValue;
     }
 
-    int normalized = (adjusted - threshold) * app::remote::kThrottleCenterValue / lowerSpan;
-    return static_cast<uint8_t>(app::clampValue(normalized, 0, static_cast<int>(app::remote::kThrottleCenterValue)));
+    int normalized = (adjusted - threshold) * app::sender::kThrottleCenterValue / lowerSpan;
+    return static_cast<uint8_t>(app::clampValue(normalized, 0, static_cast<int>(app::sender::kThrottleCenterValue)));
   }
 
-  int upperSpan = app::remote::kAdcMax - calibratedCenter;
+  int upperSpan = app::sender::kAdcMax - calibratedCenter;
   if (upperSpan <= 0) {
-    return app::remote::kThrottleLimit;
+    return app::sender::kThrottleLimit;
   }
 
-  int normalized = app::remote::kThrottleCenterValue +
-      (adjusted - calibratedCenter) * (app::remote::kThrottleLimit - app::remote::kThrottleCenterValue) / upperSpan;
+  int normalized = app::sender::kThrottleCenterValue +
+      (adjusted - calibratedCenter) * (app::sender::kThrottleLimit - app::sender::kThrottleCenterValue) / upperSpan;
   return static_cast<uint8_t>(app::clampValue(normalized,
-                                              static_cast<int>(app::remote::kThrottleCenterValue),
-                                              static_cast<int>(app::remote::kThrottleLimit)));
+                                              static_cast<int>(app::sender::kThrottleCenterValue),
+                                              static_cast<int>(app::sender::kThrottleLimit)));
 }
 
 bool readButtonPressed(int pin) {
   bool levelHigh = digitalRead(pin) == HIGH;
-  return app::remote::kButtonsActiveLow ? !levelHigh : levelHigh;
+  return app::sender::kButtonsActiveLow ? !levelHigh : levelHigh;
 }
 
 void updateButton(DebouncedButtonState &button, unsigned long nowMs) {
@@ -208,17 +208,17 @@ void updateButton(DebouncedButtonState &button, unsigned long nowMs) {
     button.lastRawChangeMs = nowMs;
   }
 
-  if (button.stablePressed != button.rawPressed && nowMs - button.lastRawChangeMs >= app::remote::kButtonDebounceMs) {
+  if (button.stablePressed != button.rawPressed && nowMs - button.lastRawChangeMs >= app::sender::kButtonDebounceMs) {
     button.stablePressed = button.rawPressed;
     button.changedThisUpdate = true;
   }
 }
 
 void calibrateCenteredAxes() {
-  axisCenters.throttle = readAverageAnalog(app::remote::kLeftStickYPin, app::remote::kCenteredSamples);
-  axisCenters.yaw = readAverageAnalog(app::remote::kLeftStickXPin, app::remote::kCenteredSamples);
-  axisCenters.roll = readAverageAnalog(app::remote::kRightStickXPin, app::remote::kCenteredSamples);
-  axisCenters.pitch = readAverageAnalog(app::remote::kRightStickYPin, app::remote::kCenteredSamples);
+  axisCenters.throttle = readAverageAnalog(app::sender::kLeftStickYPin, app::sender::kCenteredSamples);
+  axisCenters.yaw = readAverageAnalog(app::sender::kLeftStickXPin, app::sender::kCenteredSamples);
+  axisCenters.roll = readAverageAnalog(app::sender::kRightStickXPin, app::sender::kCenteredSamples);
+  axisCenters.pitch = readAverageAnalog(app::sender::kRightStickYPin, app::sender::kCenteredSamples);
 
   Serial.print("axis center throttle=");
   Serial.print(axisCenters.throttle);
@@ -269,7 +269,7 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
       trimModeActive = false;
       trimPressStartedMs = 0;
 
-      if (!wasTrimModeActive && pressDurationMs > 0 && pressDurationMs < app::remote::kTrimActivationMs) {
+      if (!wasTrimModeActive && pressDurationMs > 0 && pressDurationMs < app::sender::kTrimActivationMs) {
         registerTrimShortPress(nowMs);
       } else if (wasTrimModeActive) {
         clearTrimShortPressTracking();
@@ -278,7 +278,7 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
   }
 
   if (trimButton.stablePressed && !trimModeActive && trimPressStartedMs != 0 &&
-      nowMs - trimPressStartedMs >= app::remote::kTrimActivationMs) {
+      nowMs - trimPressStartedMs >= app::sender::kTrimActivationMs) {
     trimModeActive = true;
     lastTrimAdjustMs = 0;
     clearTrimShortPressTracking();
@@ -289,22 +289,22 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
     return;
   }
 
-  if (nowMs - lastTrimAdjustMs < app::remote::kTrimRepeatMs) {
+  if (nowMs - lastTrimAdjustMs < app::sender::kTrimRepeatMs) {
     return;
   }
 
   int pitchStep = 0;
   int rollStep = 0;
-  if (trimPitchInput >= app::remote::kTrimInputThresholdPercent) {
-    pitchStep = app::remote::kTrimStep;
-  } else if (trimPitchInput <= -app::remote::kTrimInputThresholdPercent) {
-    pitchStep = -app::remote::kTrimStep;
+  if (trimPitchInput >= app::sender::kTrimInputThresholdPercent) {
+    pitchStep = app::sender::kTrimStep;
+  } else if (trimPitchInput <= -app::sender::kTrimInputThresholdPercent) {
+    pitchStep = -app::sender::kTrimStep;
   }
 
-  if (trimRollInput >= app::remote::kTrimInputThresholdPercent) {
-    rollStep = app::remote::kTrimStep;
-  } else if (trimRollInput <= -app::remote::kTrimInputThresholdPercent) {
-    rollStep = -app::remote::kTrimStep;
+  if (trimRollInput >= app::sender::kTrimInputThresholdPercent) {
+    rollStep = app::sender::kTrimStep;
+  } else if (trimRollInput <= -app::sender::kTrimInputThresholdPercent) {
+    rollStep = -app::sender::kTrimStep;
   }
 
   if (pitchStep == 0 && rollStep == 0) {
@@ -329,10 +329,10 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   updateButton(trimButton, nowMs);
   updateArmState();
 
-  uint8_t throttle = normalizeThrottleAxis(analogRead(app::remote::kLeftStickYPin), app::remote::kInvertThrottle);
-  int8_t yaw = normalizeCenteredAxis(analogRead(app::remote::kLeftStickXPin), axisCenters.yaw, app::remote::kInvertYaw);
-  int8_t pitchInput = normalizeCenteredAxis(analogRead(app::remote::kRightStickYPin), axisCenters.pitch, app::remote::kInvertPitch);
-  int8_t rollInput = normalizeCenteredAxis(analogRead(app::remote::kRightStickXPin), axisCenters.roll, app::remote::kInvertRoll);
+  uint8_t throttle = normalizeThrottleAxis(analogRead(app::sender::kLeftStickYPin), app::sender::kInvertThrottle);
+  int8_t yaw = normalizeCenteredAxis(analogRead(app::sender::kLeftStickXPin), axisCenters.yaw, app::sender::kInvertYaw);
+  int8_t pitchInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickYPin), axisCenters.pitch, app::sender::kInvertPitch);
+  int8_t rollInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickXPin), axisCenters.roll, app::sender::kInvertRoll);
 
   updateTrimState(nowMs, pitchInput, rollInput);
 
@@ -387,12 +387,12 @@ void logPacket(const LightControlPacket &packet, esp_err_t result, unsigned long
 bool setupControlSender() {
   analogReadResolution(12);
 
-  pinMode(app::remote::kArmButtonPin, INPUT_PULLUP);
-  pinMode(app::remote::kTrimButtonPin, INPUT_PULLUP);
-  pinMode(app::remote::kLeftStickXPin, INPUT);
-  pinMode(app::remote::kLeftStickYPin, INPUT);
-  pinMode(app::remote::kRightStickXPin, INPUT);
-  pinMode(app::remote::kRightStickYPin, INPUT);
+  pinMode(app::sender::kArmButtonPin, INPUT_PULLUP);
+  pinMode(app::sender::kTrimButtonPin, INPUT_PULLUP);
+  pinMode(app::sender::kLeftStickXPin, INPUT);
+  pinMode(app::sender::kLeftStickYPin, INPUT);
+  pinMode(app::sender::kRightStickXPin, INPUT);
+  pinMode(app::sender::kRightStickYPin, INPUT);
 
   preferences.begin(kPreferencesNamespace, false);
   bool restoredTrim = loadStoredTrim();

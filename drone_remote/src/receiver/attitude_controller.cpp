@@ -39,7 +39,7 @@ float mapStickToTargetAngle(int8_t stickInput, float targetAngleLimitDeg) {
 
 AttitudeControllerConfig defaultAttitudeControllerConfig() {
   return {
-      app::attitude::kControlMinThrottle,
+      0,
       makePitchConfig(),
       makeRollConfig(),
   };
@@ -65,7 +65,7 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
       mapStickToTargetAngle(rollInput, config_.roll.targetAngleMaxDeg),
   };
 
-  if (!enabled || throttle < config_.minThrottle || state.dtSec <= 0.0f || state.dtSec > 0.1f) {
+  if (!enabled || state.dtSec <= 0.0f || state.dtSec > 0.1f) {
     reset();
     return corrections;
   }
