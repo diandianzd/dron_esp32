@@ -28,6 +28,7 @@ LightControlPacket lastPacket = {};
 volatile bool packetReceived = false;
 unsigned long lastPacketMs = 0;
 bool linkLostPrinted = false;
+unsigned long lastLinkLostPrintMs = 0;
 bool imuReady = false;
 unsigned long lastImuPrintMs = 0;
 unsigned long lastPacketPrintMs = 0;
@@ -383,7 +384,6 @@ void loopControlReceiver() {
 
   if (packetReceived) {
     packetReceived = false;
-    linkLostPrinted = false;
 
     uint8_t motorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     mixPacketToMotors(lastPacket, motorThrottle);
@@ -430,8 +430,13 @@ void loopControlReceiver() {
     digitalWrite(app::kLedPin, LOW);
     setAllMotors(0);
     if (!linkLostPrinted) {
-      Serial.println("link timeout, LED off, motors stopped");
+      if (lastLinkLostPrintMs == 0 || nowMs - lastLinkLostPrintMs >= app::kLogPrintIntervalMs) {
+        lastLinkLostPrintMs = nowMs;
+        Serial.println("link timeout, LED off, motors stopped");
+      }
       linkLostPrinted = true;
     }
+  } else {
+    linkLostPrinted = false;
   }
 }

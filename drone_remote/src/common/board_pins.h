@@ -30,7 +30,7 @@ static constexpr int kAdcCenter = 2048;
 static constexpr int kCenteredSamples = 32;
 static constexpr int kAxisDeadzonePercent = 8;
 static constexpr int kThrottleDeadzonePercent = 3;
-static constexpr uint8_t kThrottleCenterValue = 27;
+static constexpr uint8_t kThrottleCenterValue = 17;
 static constexpr uint8_t kThrottleLimit = 70;
 
 static constexpr unsigned long kButtonDebounceMs = 35;
@@ -88,7 +88,7 @@ static constexpr int kPwmFreqHz = 50;
 static constexpr int kPwmResolution = 16;
 static constexpr uint32_t kPulseMinUs = 1000;
 static constexpr uint32_t kPulseMaxUs = 2000;
-static constexpr uint8_t kArmedIdleThrottle = 5;
-static constexpr int8_t kMotorOutputBias[] = {0, 0, 3, 2};
+static constexpr uint8_t kArmedIdleThrottle = 1;
+static constexpr int8_t kMotorOutputBias[] = {0, 0, 35, 2};
 }
 }
