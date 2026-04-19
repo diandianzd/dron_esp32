@@ -3,19 +3,30 @@
 #include <Arduino.h>
 
 namespace receiver {
-struct AxisPidConfig {
+struct AngleLoopConfig {
   float targetAngleMaxDeg;
+  float kp;
+  float targetRateLimitDegPerSec;
+};
+
+struct RatePidConfig {
   float kp;
   float ki;
   float kd;
-  float integralLimitDeg;
+  float integralLimit;
+  float derivativeFilterAlpha;
   int outputLimit;
+};
+
+struct AxisControllerConfig {
+  AngleLoopConfig angle;
+  RatePidConfig rate;
 };
 
 struct AttitudeControllerConfig {
   uint8_t minThrottle;
-  AxisPidConfig pitch;
-  AxisPidConfig roll;
+  AxisControllerConfig pitch;
+  AxisControllerConfig roll;
 };
 
 struct AttitudeState {
@@ -31,6 +42,9 @@ struct AttitudeCorrections {
   int roll;
   float targetPitchDeg;
   float targetRollDeg;
+  float targetPitchRateDegPerSec;
+  float targetRollRateDegPerSec;
+  float controlBlend;
 };
 
 float mapStickToTargetAngle(int8_t stickInput, float targetAngleLimitDeg);
@@ -48,15 +62,23 @@ class AttitudeController {
                              const AttitudeState &state);
 
  private:
-  int computeAxisCorrection(float targetAngleDeg,
+    float computeTargetRate(float targetAngleDeg,
                             float measuredAngleDeg,
+                            const AngleLoopConfig &config) const;
+    int computeRateCorrection(float targetRateDegPerSec,
                             float measuredRateDegPerSec,
                             float dtSec,
-                            const AxisPidConfig &config,
-                            float &integralStateDeg) const;
+                              const RatePidConfig &config,
+                              float &integralState,
+                              float &lastMeasuredRateDegPerSec,
+                              float &filteredRateDerivativeDegPerSecSq);
 
   AttitudeControllerConfig config_;
-  float pitchIntegralDeg_ = 0.0f;
-  float rollIntegralDeg_ = 0.0f;
+    float pitchRateIntegral_ = 0.0f;
+    float rollRateIntegral_ = 0.0f;
+    float lastPitchRateDegPerSec_ = NAN;
+    float lastRollRateDegPerSec_ = NAN;
+    float filteredPitchRateDerivativeDegPerSecSq_ = 0.0f;
+    float filteredRollRateDerivativeDegPerSecSq_ = 0.0f;
 };
 }

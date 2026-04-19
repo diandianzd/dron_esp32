@@ -7,6 +7,7 @@
 - `throttle / yaw / pitch / roll` 四通道发送
 - 四轴 X 架构混控
 - `pitch / roll` 姿态闭环控制（自稳）
+- `pitch / roll` 级联控制：外环角度、内环角速度
 - 长按微调按钮后，使用右摇杆做四电机平衡偏置微调
 - 微调值保存在遥控器端，下次上电自动恢复
 - 失联自动停机
@@ -92,10 +93,14 @@
 
 - 接收端使用 MPU6050 的 `pitchDeg / rollDeg` 做姿态估计
 - 右摇杆 `pitch / roll` 先转换成目标姿态角，再由接收端闭环控制
-- 默认满杆目标角约为 ±18°
-- 接收端使用 `PI + D(rate)` 输出姿态修正量参与四轴混控
+- 默认满杆目标角约为 ±12°
+- 控制器更接近开源飞控的常见做法：
+    - 外环：角度误差 -> 目标角速度
+    - 内环：角速度 PID -> 电机修正量
+- 大角度误差时会自动增强响应，小角度时保持更柔和
 - `yaw` 仍然保持开环，直接参与混控
-- 低油门时会自动清空姿态积分，避免地面累积误差
+- 油门低于起控阈值时不介入姿态闭环，避免地面抖动
+- 从 `kControlMinThrottle` 到 `kControlFullThrottle` 会平滑拉起姿态控制强度
 
 ## 微调逻辑
 
@@ -156,5 +161,5 @@ src/
 - `common/serial_print_utils.h`：负责串口数组打印工具。
 - `common/app_timing.h`：负责发送周期与超时配置。
 - `sender/control_sender.*`：维护控制包发送逻辑。
-- `receiver/attitude_controller.*`：维护姿态闭环控制。
+- `receiver/attitude_controller.*`：维护级联姿态控制（角度外环 + 角速度内环）。
 - `receiver/control_receiver.*`：维护控制包接收、IMU 更新与电机输出。

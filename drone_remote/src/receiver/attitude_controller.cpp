@@ -37,25 +37,39 @@ float computeAngleResponseScale(float angleErrorDeg) {
       (app::attitude::kAngleResponseMaxScale - app::attitude::kAngleResponseMinScale) * progress;
 }
 
-AxisPidConfig makePitchConfig() {
+AxisControllerConfig makePitchConfig() {
   return {
+    {
       app::attitude::kPitchTargetAngleMaxDeg,
-      app::attitude::kPitchAngleKp,
-      app::attitude::kPitchAngleKi,
-      app::attitude::kPitchAngleKd,
-      app::attitude::kPitchIntegralLimitDeg,
+      app::attitude::kPitchAngleToRateKp,
+      app::attitude::kPitchTargetRateLimitDegPerSec,
+    },
+    {
+      app::attitude::kPitchRateKp,
+      app::attitude::kPitchRateKi,
+      app::attitude::kPitchRateKd,
+      app::attitude::kPitchRateIntegralLimit,
+      app::attitude::kRateDerivativeFilterAlpha,
       app::attitude::kPitchMixLimit,
+    },
   };
 }
 
-AxisPidConfig makeRollConfig() {
+AxisControllerConfig makeRollConfig() {
   return {
+    {
       app::attitude::kRollTargetAngleMaxDeg,
-      app::attitude::kRollAngleKp,
-      app::attitude::kRollAngleKi,
-      app::attitude::kRollAngleKd,
-      app::attitude::kRollIntegralLimitDeg,
+      app::attitude::kRollAngleToRateKp,
+      app::attitude::kRollTargetRateLimitDegPerSec,
+    },
+    {
+      app::attitude::kRollRateKp,
+      app::attitude::kRollRateKi,
+      app::attitude::kRollRateKd,
+      app::attitude::kRollRateIntegralLimit,
+      app::attitude::kRateDerivativeFilterAlpha,
       app::attitude::kRollMixLimit,
+    },
   };
 }
 }
@@ -79,8 +93,12 @@ AttitudeController::AttitudeController(const AttitudeControllerConfig &config) :
 }
 
 void AttitudeController::reset() {
-  pitchIntegralDeg_ = 0.0f;
-  rollIntegralDeg_ = 0.0f;
+  pitchRateIntegral_ = 0.0f;
+  rollRateIntegral_ = 0.0f;
+  lastPitchRateDegPerSec_ = NAN;
+  lastRollRateDegPerSec_ = NAN;
+  filteredPitchRateDerivativeDegPerSecSq_ = 0.0f;
+  filteredRollRateDerivativeDegPerSecSq_ = 0.0f;
 }
 
 AttitudeCorrections AttitudeController::update(int8_t pitchInput,
@@ -91,8 +109,11 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
   AttitudeCorrections corrections = {
       0,
       0,
-      mapStickToTargetAngle(pitchInput, config_.pitch.targetAngleMaxDeg),
-      mapStickToTargetAngle(rollInput, config_.roll.targetAngleMaxDeg),
+      mapStickToTargetAngle(pitchInput, config_.pitch.angle.targetAngleMaxDeg),
+      mapStickToTargetAngle(rollInput, config_.roll.angle.targetAngleMaxDeg),
+      0.0f,
+      0.0f,
+      0.0f,
   };
 
   if (!enabled || throttle < config_.minThrottle || state.dtSec <= 0.0f || state.dtSec > 0.1f) {
@@ -106,37 +127,71 @@ AttitudeCorrections AttitudeController::update(int8_t pitchInput,
     return corrections;
   }
 
-  corrections.pitch = computeAxisCorrection(corrections.targetPitchDeg,
-                                            state.pitchDeg,
+  corrections.controlBlend = controlBlend;
+  corrections.targetPitchRateDegPerSec = computeTargetRate(corrections.targetPitchDeg, state.pitchDeg, config_.pitch.angle);
+  corrections.targetRollRateDegPerSec = computeTargetRate(corrections.targetRollDeg, state.rollDeg, config_.roll.angle);
+  corrections.pitch = computeRateCorrection(corrections.targetPitchRateDegPerSec,
                                             state.pitchRateDegPerSec,
                                             state.dtSec,
-                                            config_.pitch,
-                                            pitchIntegralDeg_);
-  corrections.roll = computeAxisCorrection(corrections.targetRollDeg,
-                                           state.rollDeg,
+                                            config_.pitch.rate,
+                                            pitchRateIntegral_,
+                                            lastPitchRateDegPerSec_,
+                                            filteredPitchRateDerivativeDegPerSecSq_);
+  corrections.roll = computeRateCorrection(corrections.targetRollRateDegPerSec,
                                            state.rollRateDegPerSec,
                                            state.dtSec,
-                                           config_.roll,
-                                           rollIntegralDeg_);
+                                           config_.roll.rate,
+                                           rollRateIntegral_,
+                                           lastRollRateDegPerSec_,
+                                           filteredRollRateDerivativeDegPerSecSq_);
   corrections.pitch = static_cast<int>(lroundf(corrections.pitch * controlBlend));
   corrections.roll = static_cast<int>(lroundf(corrections.roll * controlBlend));
   return corrections;
 }
 
-int AttitudeController::computeAxisCorrection(float targetAngleDeg,
-                                              float measuredAngleDeg,
-                                              float measuredRateDegPerSec,
-                                              float dtSec,
-                                              const AxisPidConfig &config,
-                                              float &integralStateDeg) const {
+float AttitudeController::computeTargetRate(float targetAngleDeg,
+                                            float measuredAngleDeg,
+                                            const AngleLoopConfig &config) const {
   float angleErrorDeg = targetAngleDeg - measuredAngleDeg;
   float responseScale = computeAngleResponseScale(angleErrorDeg);
-  integralStateDeg += angleErrorDeg * dtSec;
-  integralStateDeg = app::clampValue(integralStateDeg, -config.integralLimitDeg, config.integralLimitDeg);
+  float targetRateDegPerSec = config.kp * responseScale * angleErrorDeg;
+  return app::clampValue(targetRateDegPerSec, -config.targetRateLimitDegPerSec, config.targetRateLimitDegPerSec);
+}
 
-  float output = config.kp * responseScale * angleErrorDeg + config.ki * integralStateDeg - config.kd * measuredRateDegPerSec;
-  float dynamicOutputLimit = static_cast<float>(config.outputLimit) * responseScale;
-  output = app::clampValue(output, -dynamicOutputLimit, dynamicOutputLimit);
+int AttitudeController::computeRateCorrection(float targetRateDegPerSec,
+                                              float measuredRateDegPerSec,
+                                              float dtSec,
+                                              const RatePidConfig &config,
+                                              float &integralState,
+                                              float &lastMeasuredRateDegPerSec,
+                                              float &filteredRateDerivativeDegPerSecSq) {
+  float rateErrorDegPerSec = targetRateDegPerSec - measuredRateDegPerSec;
+  float rawRateDerivativeDegPerSecSq = 0.0f;
+  if (!std::isnan(lastMeasuredRateDegPerSec)) {
+    rawRateDerivativeDegPerSecSq = (measuredRateDegPerSec - lastMeasuredRateDegPerSec) / dtSec;
+  }
+  lastMeasuredRateDegPerSec = measuredRateDegPerSec;
+
+  filteredRateDerivativeDegPerSecSq =
+      config.derivativeFilterAlpha * filteredRateDerivativeDegPerSecSq +
+      (1.0f - config.derivativeFilterAlpha) * rawRateDerivativeDegPerSecSq;
+
+  float proportional = config.kp * rateErrorDegPerSec;
+  float derivative = config.kd * filteredRateDerivativeDegPerSecSq;
+  float candidateIntegral = integralState + rateErrorDegPerSec * dtSec;
+  candidateIntegral = app::clampValue(candidateIntegral, -config.integralLimit, config.integralLimit);
+
+  float candidateOutput = proportional + config.ki * candidateIntegral - derivative;
+  float outputLimit = static_cast<float>(config.outputLimit);
+  bool allowIntegral = fabsf(candidateOutput) < outputLimit ||
+      (candidateOutput >= outputLimit && rateErrorDegPerSec < 0.0f) ||
+      (candidateOutput <= -outputLimit && rateErrorDegPerSec > 0.0f);
+  if (allowIntegral) {
+    integralState = candidateIntegral;
+  }
+
+  float output = proportional + config.ki * integralState - derivative;
+  output = app::clampValue(output, -outputLimit, outputLimit);
   return static_cast<int>(lroundf(output));
 }
 }

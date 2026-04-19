@@ -464,6 +464,12 @@ void loopControlReceiver() {
       Serial.print(printedCorrections.targetPitchDeg, 2);
       Serial.print(", targetRollDeg=");
       Serial.print(printedCorrections.targetRollDeg, 2);
+      Serial.print(", targetPitchRate=");
+      Serial.print(printedCorrections.targetPitchRateDegPerSec, 1);
+      Serial.print(", targetRollRate=");
+      Serial.print(printedCorrections.targetRollRateDegPerSec, 1);
+      Serial.print(", blend=");
+      Serial.print(printedCorrections.controlBlend, 2);
       Serial.print(", motors=");
       app::printNumericArray(Serial, motorThrottle, app::motor::kCount);
       if (hasSimulatedMotors) {
