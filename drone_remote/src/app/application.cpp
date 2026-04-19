@@ -21,6 +21,7 @@ void setupApplication() {
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+  WiFi.setSleep(false);
 
   Serial.print(app::deviceLabel());
   Serial.println(" starting...");

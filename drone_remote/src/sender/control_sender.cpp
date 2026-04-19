@@ -421,11 +421,16 @@ bool setupControlSender() {
 
 void loopControlSender() {
   unsigned long nowMs = millis();
-  if (nowMs - lastSendMs < app::kSendIntervalMs) {
+  unsigned long elapsedMs = nowMs - lastSendMs;
+  if (elapsedMs < app::kSendIntervalMs) {
     return;
   }
 
-  lastSendMs = nowMs;
+  if (lastSendMs == 0 || elapsedMs > app::kSendIntervalMs * 3) {
+    lastSendMs = nowMs;
+  } else {
+    lastSendMs += app::kSendIntervalMs;
+  }
 
   LightControlPacket packet = buildPacket(nowMs);
   esp_err_t result = esp_now_send(app::kBroadcastAddress, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));

@@ -29,7 +29,16 @@ enum class ReceiverState {
   Ready,
   ArmBlocked,
   Armed,
+  LinkHold,
+  FailsafeLanding,
   Failsafe,
+};
+
+enum class LinkState {
+  Fresh,
+  Hold,
+  Landing,
+  Lost,
 };
 
 enum class ArmBlockReason {
@@ -60,6 +69,7 @@ float gyroBiasY = 0.0f;
 float gyroBiasZ = 0.0f;
 bool receiverArmed = false;
 bool lastArmRequest = false;
+bool autoRearmPending = false;
 ReceiverState receiverState = ReceiverState::Startup;
 ArmBlockReason armBlockReason = ArmBlockReason::None;
 float motorOutputState[app::motor::kCount] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -141,6 +151,10 @@ const char *receiverStateName(ReceiverState state) {
       return "ARM_BLOCKED";
     case ReceiverState::Armed:
       return "ARMED";
+    case ReceiverState::LinkHold:
+      return "LINK_HOLD";
+    case ReceiverState::FailsafeLanding:
+      return "FAILSAFE_LANDING";
     case ReceiverState::Failsafe:
       return "FAILSAFE";
   }
@@ -177,8 +191,36 @@ int axisToThrottleDelta(int8_t input, int8_t limit) {
   return static_cast<int>(input) * limit / 100;
 }
 
-bool isLinkActive(unsigned long nowMs, unsigned long packetMs) {
-  return packetMs != 0 && nowMs - packetMs < app::kLinkTimeoutMs;
+unsigned long packetAgeMs(unsigned long nowMs, unsigned long packetMs) {
+  return packetMs == 0 ? ULONG_MAX : (nowMs - packetMs);
+}
+
+bool isLinkFresh(unsigned long packetAgeMsValue) {
+  return packetAgeMsValue <= app::kLinkHoldTimeoutMs;
+}
+
+bool isLinkRecoverable(unsigned long packetAgeMsValue) {
+  return packetAgeMsValue <= app::kLinkTimeoutMs;
+}
+
+LinkState classifyLinkState(unsigned long packetAgeMsValue) {
+  if (packetAgeMsValue == ULONG_MAX) {
+    return LinkState::Lost;
+  }
+
+  if (packetAgeMsValue <= app::kLinkHoldTimeoutMs) {
+    return LinkState::Fresh;
+  }
+
+  if (packetAgeMsValue <= app::kLinkTimeoutMs) {
+    return LinkState::Hold;
+  }
+
+  if (packetAgeMsValue <= app::kFailsafeStopTimeoutMs) {
+    return LinkState::Landing;
+  }
+
+  return LinkState::Lost;
 }
 
 bool canAcceptArm(const LightControlPacket &packet) {
@@ -252,33 +294,81 @@ void applyMotorSlew(const uint8_t *targetOutput, uint8_t *slewedOutput) {
   }
 }
 
-void updateReceiverArmState(const LightControlPacket &packet, bool linkActive) {
+uint8_t computeFailsafeLandingThrottle(uint8_t lastThrottle, unsigned long packetAgeMsValue) {
+  if (packetAgeMsValue <= app::kLinkTimeoutMs) {
+    return lastThrottle;
+  }
+
+  unsigned long landingSpanMs = app::kFailsafeStopTimeoutMs - app::kLinkTimeoutMs;
+  if (landingSpanMs == 0 || packetAgeMsValue >= app::kFailsafeStopTimeoutMs) {
+    return 0;
+  }
+
+  float progress = static_cast<float>(packetAgeMsValue - app::kLinkTimeoutMs) / static_cast<float>(landingSpanMs);
+  progress = app::clampValue(progress, 0.0f, 1.0f);
+  return static_cast<uint8_t>(lroundf(static_cast<float>(lastThrottle) * (1.0f - progress)));
+}
+
+LightControlPacket makeActiveControlPacket(const LightControlPacket &packet,
+                                           LinkState linkState,
+                                           unsigned long packetAgeMsValue) {
+  if (linkState != LinkState::Landing) {
+    return packet;
+  }
+
+  LightControlPacket failsafePacket = packet;
+  failsafePacket.pitch = 0;
+  failsafePacket.roll = 0;
+  failsafePacket.yaw = 0;
+  failsafePacket.throttle = computeFailsafeLandingThrottle(packet.throttle, packetAgeMsValue);
+  return failsafePacket;
+}
+
+void updateReceiverArmState(const LightControlPacket &packet,
+                            LinkState linkState) {
   if (!imuReady) {
     receiverArmed = false;
     lastArmRequest = false;
+    autoRearmPending = false;
     setReceiverState(ReceiverState::Startup, ArmBlockReason::ImuNotReady);
     return;
   }
 
-  bool armRequest = linkActive && packet.armed;
+  if (linkState == LinkState::Lost) {
+    if (receiverArmed || lastArmRequest) {
+      autoRearmPending = true;
+    }
+    receiverArmed = false;
+    lastArmRequest = false;
+    setReceiverState(ReceiverState::Failsafe);
+    return;
+  }
+
+  bool armRequest = packet.armed;
 
   if (!armRequest) {
     receiverArmed = false;
     lastArmRequest = false;
-    setReceiverState(linkActive ? ReceiverState::Ready : ReceiverState::Failsafe);
+    autoRearmPending = false;
+    setReceiverState(ReceiverState::Ready);
     return;
   }
 
-  if (!lastArmRequest) {
-    if (canAcceptArm(packet)) {
-      receiverArmed = true;
+  if (receiverArmed) {
+    if (linkState == LinkState::Fresh) {
       setReceiverState(ReceiverState::Armed);
+    } else if (linkState == LinkState::Hold) {
+      setReceiverState(ReceiverState::LinkHold);
     } else {
-      receiverArmed = false;
-      setReceiverState(ReceiverState::ArmBlocked, getArmBlockReason(packet));
+      setReceiverState(ReceiverState::FailsafeLanding);
     }
-  } else if (receiverArmed) {
+  } else if (linkState == LinkState::Fresh && (canAcceptArm(packet) || autoRearmPending)) {
+    receiverArmed = true;
+    autoRearmPending = false;
     setReceiverState(ReceiverState::Armed);
+  } else {
+    receiverArmed = false;
+    setReceiverState(ReceiverState::ArmBlocked, getArmBlockReason(packet));
   }
 
   lastArmRequest = true;
@@ -676,17 +766,19 @@ void loopControlReceiver() {
   unsigned long packetMsSnapshot = 0;
   bool hadNewPacket = false;
   snapshotPacketState(packetSnapshot, packetMsSnapshot, hadNewPacket);
-  bool linkActive = isLinkActive(nowMs, packetMsSnapshot);
+  unsigned long currentPacketAgeMs = packetAgeMs(nowMs, packetMsSnapshot);
+  LinkState linkState = classifyLinkState(currentPacketAgeMs);
+  LightControlPacket activePacket = makeActiveControlPacket(packetSnapshot, linkState, currentPacketAgeMs);
 
-  updateReceiverArmState(packetSnapshot, linkActive);
+  updateReceiverArmState(packetSnapshot, linkState);
   digitalWrite(app::kLedPin, receiverArmed ? HIGH : LOW);
 
   uint8_t requestedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
   uint8_t appliedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
   receiver::AttitudeCorrections appliedCorrections = {};
 
-  if (linkActive) {
-    appliedCorrections = mixPacketToMotors(packetSnapshot, requestedMotorThrottle);
+  if (linkState != LinkState::Lost) {
+    appliedCorrections = mixPacketToMotors(activePacket, requestedMotorThrottle);
     applyMotorSlew(requestedMotorThrottle, appliedMotorThrottle);
     setMotorThrottles(appliedMotorThrottle);
   }
@@ -725,6 +817,8 @@ void loopControlReceiver() {
       Serial.print(printedCorrections.targetYawRateDegPerSec, 1);
       Serial.print(", blend=");
       Serial.print(printedCorrections.controlBlend, 2);
+      Serial.print(", linkAgeMs=");
+      Serial.print(currentPacketAgeMs == ULONG_MAX ? 0 : currentPacketAgeMs);
       Serial.print(", state=");
       Serial.print(receiverStateName(receiverState));
       if (armBlockReason != ArmBlockReason::None) {
@@ -760,7 +854,7 @@ void loopControlReceiver() {
     Serial.println(yawRateDegPerSec, 1);
   }
 
-  if (!linkActive && packetMsSnapshot != 0) {
+  if (linkState == LinkState::Lost && packetMsSnapshot != 0) {
     attitudeController.reset();
     receiverArmed = false;
     lastArmRequest = false;
