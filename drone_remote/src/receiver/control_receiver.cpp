@@ -249,10 +249,7 @@ void setReceiverState(ReceiverState newState, ArmBlockReason newReason = ArmBloc
   armBlockReason = newReason;
 
   unsigned long nowMs = millis();
-  bool highPriorityPrint = newState == ReceiverState::Startup ||
-      newState == ReceiverState::ArmBlocked ||
-      newState == ReceiverState::Failsafe;
-  if (!highPriorityPrint && lastStatePrintMs != 0 && nowMs - lastStatePrintMs < 500) {
+  if (lastStatePrintMs != 0 && nowMs - lastStatePrintMs < 500) {
     return;
   }
 
