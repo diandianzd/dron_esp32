@@ -30,6 +30,9 @@ static constexpr int kAdcCenter = 2048;
 static constexpr int kCenteredSamples = 32;
 static constexpr int kAxisDeadzonePercent = 8;
 static constexpr int kThrottleDeadzonePercent = 3;
+static constexpr int8_t kTiltDebounceThresholdPercent = 3;
+static constexpr float kTiltCurveExpo = 0.35f;
+static constexpr float kTiltSmoothingTimeConstantSec = 0.08f;
 static constexpr uint8_t kThrottleCenterValue = 17;
 static constexpr uint8_t kThrottleLimit = 70;
 
@@ -87,7 +90,10 @@ static constexpr float kPitchAngleShiftDeg = 0.0f;
 static constexpr float kRollAngleShiftDeg = 0.0f;
 static constexpr float kPitchLevelOffsetDeg = -1.8f;
 static constexpr float kRollLevelOffsetDeg = -0.5f;
-static constexpr float kEmergencyStopAngleDeg = 30.0f;
+static constexpr float kTiltPowerLimitAngleDeg = 30.0f;
+static constexpr float kEmergencyStopAngleDeg = 40.0f;
+static constexpr float kEmergencyStopTiltFilterTimeConstantSec = 0.12f;
+static constexpr unsigned long kEmergencyStopDebounceMs = 180;
 
 static constexpr int kImuSdaPin = 21;
 static constexpr int kImuSclPin = 22;

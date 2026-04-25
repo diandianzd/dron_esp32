@@ -66,6 +66,8 @@ unsigned long lastImuUpdateUs = 0;
 unsigned long lastMotorUpdateUs = 0;
 float pitchDeg = 0.0f;
 float rollDeg = 0.0f;
+float safetyPitchDeg = 0.0f;
+float safetyRollDeg = 0.0f;
 float pitchRateDegPerSec = 0.0f;
 float rollRateDegPerSec = 0.0f;
 float yawRateDegPerSec = 0.0f;
@@ -77,6 +79,7 @@ bool receiverArmed = false;
 bool lastArmRequest = false;
 bool autoRearmPending = false;
 bool tiltCutoffLatched = false;
+unsigned long emergencyTiltStartedMs = 0;
 ReceiverState receiverState = ReceiverState::Startup;
 ArmBlockReason armBlockReason = ArmBlockReason::None;
 LinkState lastObservedLinkState = LinkState::Lost;
@@ -100,6 +103,8 @@ constexpr int kImuWakeRetries = 5;
 bool isEmergencyTiltExceeded();
 void setAllMotors(uint8_t throttle);
 void engageTiltCutoff();
+float currentSafetyTiltMagnitudeDeg();
+float computeTiltPowerLimitScale();
 
 float computeFilterAlpha(float dtSec, float timeConstantSec) {
   if (dtSec <= 0.0f || timeConstantSec <= 0.0f) {
@@ -199,8 +204,42 @@ const char *armBlockReasonName(ArmBlockReason reason) {
 }
 
 bool isEmergencyTiltExceeded() {
-  return fabsf(pitchDeg) > app::attitude::kEmergencyStopAngleDeg ||
-      fabsf(rollDeg) > app::attitude::kEmergencyStopAngleDeg;
+  bool tiltBeyondLimit = currentSafetyTiltMagnitudeDeg() > app::attitude::kEmergencyStopAngleDeg;
+  if (!tiltBeyondLimit) {
+    emergencyTiltStartedMs = 0;
+    return false;
+  }
+
+  unsigned long nowMs = millis();
+  if (emergencyTiltStartedMs == 0) {
+    emergencyTiltStartedMs = nowMs;
+    return false;
+  }
+
+  return nowMs - emergencyTiltStartedMs >= app::attitude::kEmergencyStopDebounceMs;
+}
+
+float currentSafetyTiltMagnitudeDeg() {
+  return max(fabsf(safetyPitchDeg), fabsf(safetyRollDeg));
+}
+
+float computeTiltPowerLimitScale() {
+  if (!imuReady) {
+    return 1.0f;
+  }
+
+  float tiltMagnitudeDeg = currentSafetyTiltMagnitudeDeg();
+  if (tiltMagnitudeDeg <= app::attitude::kTiltPowerLimitAngleDeg) {
+    return 1.0f;
+  }
+
+  float limitSpanDeg = app::attitude::kEmergencyStopAngleDeg - app::attitude::kTiltPowerLimitAngleDeg;
+  if (limitSpanDeg <= 0.0f) {
+    return 0.0f;
+  }
+
+  float progress = (tiltMagnitudeDeg - app::attitude::kTiltPowerLimitAngleDeg) / limitSpanDeg;
+  return app::clampValue(1.0f - progress, 0.0f, 1.0f);
 }
 
 uint32_t throttleToDuty(uint8_t throttle) {
@@ -640,6 +679,9 @@ bool setupImu() {
       180.0f / PI;
   remapAttitudeToCraftFrame(rawPitchDeg, rawRollDeg, pitchDeg, rollDeg);
   applyStaticAngleCorrections(pitchDeg, rollDeg);
+  safetyPitchDeg = pitchDeg;
+  safetyRollDeg = rollDeg;
+  emergencyTiltStartedMs = 0;
   lastImuUpdateUs = micros();
 
   Serial.print("MPU6050 ready on SDA=");
@@ -706,6 +748,14 @@ void updateImuAttitude() {
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelPitchDeg;
   rollDeg = app::attitude::kImuComplementaryAlpha * gyroIntegratedRollDeg +
       (1.0f - app::attitude::kImuComplementaryAlpha) * mappedAccelRollDeg;
+    safetyPitchDeg = lowPassStep(safetyPitchDeg,
+                   pitchDeg,
+                   dt,
+                   app::attitude::kEmergencyStopTiltFilterTimeConstantSec);
+    safetyRollDeg = lowPassStep(safetyRollDeg,
+                  rollDeg,
+                  dt,
+                  app::attitude::kEmergencyStopTiltFilterTimeConstantSec);
 }
 
 void setMotor(int index, uint8_t throttle) {
@@ -737,6 +787,12 @@ void engageTiltCutoff() {
   Serial.print(pitchDeg, 2);
   Serial.print(", rollDeg=");
   Serial.print(rollDeg, 2);
+  Serial.print(", safetyPitchDeg=");
+  Serial.print(safetyPitchDeg, 2);
+  Serial.print(", safetyRollDeg=");
+  Serial.print(safetyRollDeg, 2);
+  Serial.print(", tiltPowerScale=");
+  Serial.print(computeTiltPowerLimitScale(), 2);
   Serial.println(", waiting for remote re-arm");
 }
 
@@ -748,6 +804,17 @@ void setMotorThrottles(const uint8_t *throttles) {
 
 int applyMotorOutputLimit(int motorOutput) {
   return app::clampValue(motorOutput, 0, 100);
+}
+
+void applyTiltPowerLimit(uint8_t *output) {
+  float tiltPowerLimitScale = computeTiltPowerLimitScale();
+  if (tiltPowerLimitScale >= 1.0f) {
+    return;
+  }
+
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    output[i] = static_cast<uint8_t>(lroundf(static_cast<float>(output[i]) * tiltPowerLimitScale));
+  }
 }
 
 void buildMixedOutputs(int throttle,
@@ -833,6 +900,7 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
       }
       output[i] = static_cast<uint8_t>(motorOutput);
     }
+    applyTiltPowerLimit(output);
     return;
   }
 
@@ -855,6 +923,7 @@ void mixActivePacketToMotors(const LightControlPacket &packet,
     }
     output[i] = static_cast<uint8_t>(motorOutput);
   }
+  applyTiltPowerLimit(output);
 }
 
 receiver::AttitudeCorrections simulatePacketToMotors(const LightControlPacket &packet, uint8_t *output) {
@@ -1042,6 +1111,12 @@ void loopControlReceiver() {
       Serial.print(pitchDeg, 2);
       Serial.print(", rollDeg=");
       Serial.print(rollDeg, 2);
+      Serial.print(", safetyPitchDeg=");
+      Serial.print(safetyPitchDeg, 2);
+      Serial.print(", safetyRollDeg=");
+      Serial.print(safetyRollDeg, 2);
+      Serial.print(", tiltPowerScale=");
+      Serial.print(computeTiltPowerLimitScale(), 2);
       Serial.print(", yawRate=");
       Serial.println(yawRateDegPerSec, 1);
     }
@@ -1053,6 +1128,12 @@ void loopControlReceiver() {
     Serial.print(pitchDeg, 2);
     Serial.print(", rollDeg=");
     Serial.print(rollDeg, 2);
+    Serial.print(", safetyPitchDeg=");
+    Serial.print(safetyPitchDeg, 2);
+    Serial.print(", safetyRollDeg=");
+    Serial.print(safetyRollDeg, 2);
+    Serial.print(", tiltPowerScale=");
+    Serial.print(computeTiltPowerLimitScale(), 2);
     Serial.print(", yawRate=");
     Serial.println(yawRateDegPerSec, 1);
   }

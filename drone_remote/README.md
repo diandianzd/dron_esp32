@@ -9,6 +9,7 @@
 - `pitch / roll` 姿态闭环控制（自稳）
 - `pitch / roll` 级联控制：外环角度、内环角速度
 - `yaw` 角速度闭环控制
+- 遥控端 `pitch / roll` 防抖与曲线平滑
 - 遥控设定值平滑、陀螺低通、输出斜坡限制
 - 接收端状态机与更接近开源飞控的混控限幅处理
 - 长按微调按钮后，使用右摇杆做四电机平衡偏置微调
@@ -96,6 +97,7 @@
 
 - 接收端使用 MPU6050 的 `pitchDeg / rollDeg` 做姿态估计
 - 右摇杆 `pitch / roll` 先转换成目标姿态角，再由接收端闭环控制
+- 遥控端会先对 `pitch / roll` 做小幅抖动抑制，再做曲线与时间常数平滑，减小中位附近抖动和突变
 - 默认满杆目标角约为 ±12°
 - 控制器更接近开源飞控的常见做法：
     - 外环：角度误差 -> 目标角速度
@@ -106,6 +108,7 @@
 - 从 `kControlMinThrottle` 到 `kControlFullThrottle` 会平滑拉起姿态控制强度
 - 摇杆目标值会先做平滑，陀螺角速度会先做低通，电机输出也会做斜坡限制，以减小起转抖动
 - 电机混控不再只做逐电机硬裁剪，而会先做控制量压缩与整体平移，尽量保留姿态控制权
+- 超过 30° 时接收端会先按倾角逐步限功率，超过 40° 才会在低通与持续时间防抖后强制停机，避免机体震动瞬时误触发
 
 ## 接收端安全逻辑
 
@@ -138,6 +141,8 @@
 - 先观察串口输出是否正常，再连接电机
 - 给接收端上电并完成 MPU6050 校准时，请保持机体静止
 - 如果某个方向反了，可在 [src/common/board_pins.h](src/common/board_pins.h) 里调整 `app::sender::kInvertThrottle`、`app::sender::kInvertYaw`、`app::sender::kInvertPitch`、`app::sender::kInvertRoll`
+- 如果想调整倾斜手感，可在 [src/common/board_pins.h](src/common/board_pins.h) 里修改 `app::sender::kTiltDebounceThresholdPercent`、`app::sender::kTiltCurveExpo`、`app::sender::kTiltSmoothingTimeConstantSec`
+- 如果想调整倾斜保护抗震性，可在 [src/common/board_pins.h](src/common/board_pins.h) 里修改 `app::attitude::kTiltPowerLimitAngleDeg`、`app::attitude::kEmergencyStopAngleDeg`、`app::attitude::kEmergencyStopTiltFilterTimeConstantSec`、`app::attitude::kEmergencyStopDebounceMs`
 - 如果偏航方向不对，通常需要调整接收端混控符号或电机旋转方向
 - 若遥控端断开超过 1 秒，接收端会自动停机
 

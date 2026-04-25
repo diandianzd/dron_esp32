@@ -43,6 +43,13 @@ struct AxisCenters {
   int roll;
 };
 
+struct SmoothedAxisState {
+  bool initialized;
+  int8_t debouncedValue;
+  float filteredValue;
+  unsigned long lastUpdateMs;
+};
+
 AxisCenters axisCenters = {
     app::sender::kAdcCenter,
     app::sender::kAdcCenter,
@@ -52,6 +59,8 @@ AxisCenters axisCenters = {
 
 DebouncedButtonState armButton = {app::sender::kArmButtonPin, false, false, false, 0};
 DebouncedButtonState trimButton = {app::sender::kTrimButtonPin, false, false, false, 0};
+SmoothedAxisState pitchAxisState = {false, 0, 0.0f, 0};
+SmoothedAxisState rollAxisState = {false, 0, 0.0f, 0};
 
 bool armed = false;
 bool trimModeActive = false;
@@ -149,6 +158,53 @@ int readAverageAnalog(int pin, int samples) {
     delay(2);
   }
   return static_cast<int>(total / samples);
+}
+
+float computeFilterAlpha(float dtSec, float timeConstantSec) {
+  if (dtSec <= 0.0f || timeConstantSec <= 0.0f) {
+    return 1.0f;
+  }
+
+  return app::clampValue(dtSec / (timeConstantSec + dtSec), 0.0f, 1.0f);
+}
+
+float applyExpoCurve(float normalizedInput, float expo) {
+  float clampedExpo = app::clampValue(expo, 0.0f, 1.0f);
+  return normalizedInput * (1.0f - clampedExpo) +
+      normalizedInput * normalizedInput * normalizedInput * clampedExpo;
+}
+
+int8_t debounceTiltInput(int8_t rawValue, SmoothedAxisState &state) {
+  if (!state.initialized) {
+    state.debouncedValue = rawValue;
+    return state.debouncedValue;
+  }
+
+  int delta = static_cast<int>(rawValue) - static_cast<int>(state.debouncedValue);
+  if (abs(delta) >= app::sender::kTiltDebounceThresholdPercent || rawValue == 0) {
+    state.debouncedValue = rawValue;
+  }
+
+  return state.debouncedValue;
+}
+
+int8_t smoothTiltInput(int8_t rawValue, SmoothedAxisState &state, unsigned long nowMs) {
+  int8_t debouncedValue = debounceTiltInput(rawValue, state);
+  float normalizedInput = static_cast<float>(debouncedValue) / 100.0f;
+  float curvedTarget = applyExpoCurve(normalizedInput, app::sender::kTiltCurveExpo) * 100.0f;
+
+  if (!state.initialized) {
+    state.initialized = true;
+    state.filteredValue = curvedTarget;
+    state.lastUpdateMs = nowMs;
+    return static_cast<int8_t>(app::clampValue(static_cast<int>(lroundf(state.filteredValue)), -100, 100));
+  }
+
+  float dtSec = nowMs > state.lastUpdateMs ? static_cast<float>(nowMs - state.lastUpdateMs) / 1000.0f : 0.0f;
+  float alpha = computeFilterAlpha(dtSec, app::sender::kTiltSmoothingTimeConstantSec);
+  state.filteredValue += (curvedTarget - state.filteredValue) * alpha;
+  state.lastUpdateMs = nowMs;
+  return static_cast<int8_t>(app::clampValue(static_cast<int>(lroundf(state.filteredValue)), -100, 100));
 }
 
 int8_t normalizeCenteredAxis(int rawValue, int centerValue, bool invert) {
@@ -425,6 +481,8 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   int8_t yaw = normalizeCenteredAxis(analogRead(app::sender::kLeftStickXPin), axisCenters.yaw, app::sender::kInvertYaw);
   int8_t pitchInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickYPin), axisCenters.pitch, app::sender::kInvertPitch);
   int8_t rollInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickXPin), axisCenters.roll, app::sender::kInvertRoll);
+  int8_t filteredPitchInput = smoothTiltInput(pitchInput, pitchAxisState, nowMs);
+  int8_t filteredRollInput = smoothTiltInput(rollInput, rollAxisState, nowMs);
 
   updateTrimState(nowMs, pitchInput, rollInput);
 
@@ -437,8 +495,8 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   packet.escCalibrationActive = escCalibrationActive ? 1 : 0;
   packet.throttle = escCalibrationActive ? escCalibrationThrottle : (armed ? throttle : 0);
   packet.yaw = armed ? yaw : 0;
-  packet.pitch = (armed && !trimModeActive) ? pitchInput : 0;
-  packet.roll = (armed && !trimModeActive) ? rollInput : 0;
+  packet.pitch = (armed && !trimModeActive) ? filteredPitchInput : 0;
+  packet.roll = (armed && !trimModeActive) ? filteredRollInput : 0;
 
   for (int i = 0; i < app::motor::kCount; ++i) {
     packet.motorTrim[i] = motorTrim[i];
