@@ -48,8 +48,8 @@ static constexpr int8_t kTrimLimit = 20;
 }
 
 namespace attitude {
-static constexpr int8_t kPitchMixLimit = 16;
-static constexpr int8_t kRollMixLimit = 16;
+static constexpr int8_t kPitchMixLimit = 14;
+static constexpr int8_t kRollMixLimit = 12;
 static constexpr int8_t kYawMixLimit = 12;
 // Keep attitude closed-loop disabled while the craft is still on the ground,
 // otherwise the frame can shake because the controller is fighting friction.
@@ -57,35 +57,35 @@ static constexpr uint8_t kControlMinThrottle = 12;
 static constexpr uint8_t kControlFullThrottle = 22;
 static constexpr uint8_t kArmAcceptMaxThrottle = 5;
 static constexpr bool kEnableMixerDesaturation = true;
-static constexpr float kPitchTargetAngleMaxDeg = 12.0f;
-static constexpr float kRollTargetAngleMaxDeg = 12.0f;
+static constexpr float kPitchTargetAngleMaxDeg = 10.0f;
+static constexpr float kRollTargetAngleMaxDeg = 9.0f;
 static constexpr float kPitchRollStickExpo = 0.45f;
 static constexpr float kYawStickExpo = 0.30f;
-static constexpr float kPitchRollSetpointTimeConstantSec = 0.10f;
+static constexpr float kPitchRollSetpointTimeConstantSec = 0.14f;
 static constexpr float kYawSetpointTimeConstantSec = 0.08f;
-static constexpr float kPitchAngleToRateKp = 4.5f;
-static constexpr float kRollAngleToRateKp = 4.5f;
-static constexpr float kPitchTargetRateLimitDegPerSec = 75.0f;
-static constexpr float kRollTargetRateLimitDegPerSec = 75.0f;
+static constexpr float kPitchAngleToRateKp = 3.2f;
+static constexpr float kRollAngleToRateKp = 2.8f;
+static constexpr float kPitchTargetRateLimitDegPerSec = 55.0f;
+static constexpr float kRollTargetRateLimitDegPerSec = 50.0f;
 static constexpr float kYawTargetRateLimitDegPerSec = 120.0f;
-static constexpr float kPitchRateKp = 0.15f;
-static constexpr float kPitchRateKi = 0.08f;
-static constexpr float kPitchRateKd = 0.0015f;
-static constexpr float kRollRateKp = 0.15f;
-static constexpr float kRollRateKi = 0.08f;
-static constexpr float kRollRateKd = 0.0015f;
+static constexpr float kPitchRateKp = 0.11f;
+static constexpr float kPitchRateKi = 0.045f;
+static constexpr float kPitchRateKd = 0.0020f;
+static constexpr float kRollRateKp = 0.10f;
+static constexpr float kRollRateKi = 0.040f;
+static constexpr float kRollRateKd = 0.0022f;
 static constexpr float kYawRateKp = 0.09f;
 static constexpr float kYawRateKi = 0.06f;
 static constexpr float kYawRateKd = 0.0010f;
 static constexpr float kPitchRateIntegralLimit = 80.0f;
 static constexpr float kRollRateIntegralLimit = 80.0f;
 static constexpr float kYawRateIntegralLimit = 90.0f;
-static constexpr float kRateDerivativeFilterAlpha = 0.72f;
-static constexpr float kGyroRateFilterTimeConstantSec = 0.04f;
+static constexpr float kRateDerivativeFilterAlpha = 0.82f;
+static constexpr float kGyroRateFilterTimeConstantSec = 0.06f;
 static constexpr float kAngleResponseSoftZoneDeg = 3.0f;
 static constexpr float kAngleResponseHardZoneDeg = 12.0f;
-static constexpr float kAngleResponseMinScale = 0.55f;
-static constexpr float kAngleResponseMaxScale = 1.25f;
+static constexpr float kAngleResponseMinScale = 0.50f;
+static constexpr float kAngleResponseMaxScale = 1.10f;
 static constexpr float kPitchAngleShiftDeg = 0.0f;
 static constexpr float kRollAngleShiftDeg = 0.0f;
 static constexpr float kPitchLevelOffsetDeg = -1.8f;
@@ -125,6 +125,12 @@ static constexpr uint8_t kArmedIdleThrottle = 1;
 static constexpr uint8_t kControlAuthorityIdleThrottle = 3;
 static constexpr float kOutputRiseRatePerSec = 140.0f;
 static constexpr float kOutputFallRatePerSec = 220.0f;
-static constexpr int8_t kMotorOutputBias[] = {0, 0, 0, 0};
+// dont allow change
+static constexpr int8_t kMotorOutputBias[] = {
+    0,  // front left
+    0,  // front right
+    -3,  // rear left
+    0,  // rear right
+  };
 }
 }

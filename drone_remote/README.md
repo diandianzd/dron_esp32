@@ -110,6 +110,31 @@
 - 电机混控不再只做逐电机硬裁剪，而会先做控制量压缩与整体平移，尽量保留姿态控制权
 - 超过 30° 时接收端会先按倾角逐步限功率，超过 40° 才会在低通与持续时间防抖后强制停机，避免机体震动瞬时误触发
 
+### 如果飞行时左右摇晃
+
+这通常是 `roll` 环过激、陀螺噪声偏大，或电机推力不一致导致的。当前默认参数已经做了更保守处理：
+
+- 降低 `pitch / roll` 最大目标角
+- 降低外环 `Angle -> Rate` 增益
+- 降低内环 `Rate PID` 的 `P / I`
+- 略微增加 `D` 与导数滤波
+- 增加设定值和平滑滤波时间常数
+
+如果仍有左右摆振，优先继续调整这些参数：
+
+- `app::attitude::kRollAngleToRateKp`
+- `app::attitude::kRollRateKp`
+- `app::attitude::kRollRateKi`
+- `app::attitude::kGyroRateFilterTimeConstantSec`
+- `app::attitude::kPitchRollSetpointTimeConstantSec`
+
+经验上：
+
+- 快速来回摆振：先降 `kRollRateKp`
+- 慢速左右晃：再降 `kRollRateKi`
+- 摇杆一动就过冲：再增大 `kPitchRollSetpointTimeConstantSec`
+- 抖得像噪声：再增大 `kGyroRateFilterTimeConstantSec`
+
 ## 接收端安全逻辑
 
 - 接收端不再仅仅相信遥控端的 `armed` 位
@@ -166,7 +191,7 @@ src/
 │   └── control_sender.cpp
 └── receiver/             # 接收端逻辑
     ├── attitude_controller.h
-    ├── attitude_controller.cpp
+    ├── attitude    =/controller.cpp
     ├── control_receiver.h
     └── control_receiver.cpp
 ```
