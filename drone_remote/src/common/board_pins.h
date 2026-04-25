@@ -11,18 +11,21 @@ static constexpr int kLedPin = LED_BUILTIN;
 
 namespace sender {
 // Use ADC1 pins so analog reads remain stable while Wi-Fi/ESP-NOW is active.
-static constexpr int kLeftStickXPin = 32;    // yaw
-static constexpr int kLeftStickYPin = 33;    // throttle
-static constexpr int kRightStickXPin = 34;   // roll / trim lateral
-static constexpr int kRightStickYPin = 35;   // pitch / trim longitudinal
+// Both joystick modules are mounted rotated 90 degrees counter-clockwise,
+// so the logical left/right axis comes from the module Y pin and the
+// logical up/down axis comes from the module X pin.
+static constexpr int kLeftStickXPin = 35;    // yaw, left stick Y wire -> GPIO35
+static constexpr int kLeftStickYPin = 34;    // throttle, left stick X wire -> GPIO34
+static constexpr int kRightStickXPin = 33;   // roll / trim lateral, right stick Y wire -> GPIO33
+static constexpr int kRightStickYPin = 32;   // pitch / trim longitudinal, right stick X wire -> GPIO32
 static constexpr int kArmButtonPin = 25;     // toggle arm/disarm, active LOW
 static constexpr int kTrimButtonPin = 26;    // hold for trim mode, active LOW
 
 static constexpr bool kButtonsActiveLow = true;
 static constexpr bool kInvertThrottle = false;
-static constexpr bool kInvertYaw = true;
+static constexpr bool kInvertYaw = false;
 static constexpr bool kInvertPitch = false;
-static constexpr bool kInvertRoll = true;
+static constexpr bool kInvertRoll = false;
 
 static constexpr int kAdcMin = 0;
 static constexpr int kAdcMax = 4095;
