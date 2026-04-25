@@ -55,6 +55,7 @@ DebouncedButtonState trimButton = {app::sender::kTrimButtonPin, false, false, fa
 
 bool armed = false;
 bool trimModeActive = false;
+bool escCalibrationActive = false;
 unsigned long trimPressStartedMs = 0;
 unsigned long lastTrimAdjustMs = 0;
 unsigned long trimResetWindowStartedMs = 0;
@@ -113,16 +114,27 @@ void resetStoredConfig() {
   Serial.println();
 }
 
+void setEscCalibrationActive(bool active) {
+  if (escCalibrationActive == active) {
+    return;
+  }
+
+  escCalibrationActive = active;
+  trimModeActive = false;
+  trimPressStartedMs = 0;
+  lastTrimAdjustMs = 0;
+  armed = false;
+
+  Serial.print("ESC calibration mode -> ");
+  Serial.println(escCalibrationActive ? "ACTIVE" : "OFF");
+}
+
 void registerTrimShortPress(unsigned long nowMs) {
   if (trimResetWindowStartedMs == 0 || nowMs - trimResetWindowStartedMs > app::sender::kConfigResetWindowMs) {
     trimResetWindowStartedMs = nowMs;
     trimShortPressCount = 1;
   } else {
     ++trimShortPressCount;
-  }
-
-  if (trimShortPressCount >= app::sender::kConfigResetPressCount) {
-    resetStoredConfig();
   }
 }
 
@@ -199,6 +211,16 @@ uint8_t normalizeThrottleAxis(int rawValue, bool invert) {
                                               static_cast<int>(app::sender::kThrottleLimit)));
 }
 
+uint8_t expandThrottleForEscCalibration(uint8_t throttle) {
+  if (app::sender::kThrottleLimit == 0) {
+    return 0;
+  }
+
+  float calibrationThrottle = static_cast<float>(throttle) * 100.0f /
+      static_cast<float>(app::sender::kThrottleLimit);
+  return static_cast<uint8_t>(app::clampValue(static_cast<int>(lroundf(calibrationThrottle)), 0, 100));
+}
+
 bool readButtonPressed(int pin) {
   bool levelHigh = digitalRead(pin) == HIGH;
   return app::sender::kButtonsActiveLow ? !levelHigh : levelHigh;
@@ -254,6 +276,10 @@ void applyTrimStep(int pitchStep, int rollStep) {
 
 void updateArmState() {
   if (armButton.changedThisUpdate && armButton.stablePressed) {
+    if (!armed && escCalibrationActive) {
+      setEscCalibrationActive(false);
+    }
+
     armed = !armed;
     if (!armed) {
       trimModeActive = false;
@@ -264,6 +290,14 @@ void updateArmState() {
 }
 
 void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRollInput) {
+  if (!trimButton.stablePressed && trimResetWindowStartedMs != 0 &&
+      nowMs - trimResetWindowStartedMs > app::sender::kConfigResetWindowMs) {
+    if (trimShortPressCount == app::sender::kConfigResetPressCount) {
+      resetStoredConfig();
+    }
+    clearTrimShortPressTracking();
+  }
+
   if (trimButton.changedThisUpdate) {
     if (trimButton.stablePressed) {
       trimPressStartedMs = nowMs;
@@ -275,10 +309,18 @@ void updateTrimState(unsigned long nowMs, int8_t trimPitchInput, int8_t trimRoll
 
       if (!wasTrimModeActive && pressDurationMs > 0 && pressDurationMs < app::sender::kTrimActivationMs) {
         registerTrimShortPress(nowMs);
+        if (trimShortPressCount == app::sender::kEscCalibrationPressCount) {
+          setEscCalibrationActive(!escCalibrationActive);
+          clearTrimShortPressTracking();
+        }
       } else if (wasTrimModeActive) {
         clearTrimShortPressTracking();
       }
     }
+  }
+
+  if (escCalibrationActive) {
+    return;
   }
 
   if (trimButton.stablePressed && !trimModeActive && trimPressStartedMs != 0 &&
@@ -379,6 +421,7 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   updateArmState();
 
   uint8_t throttle = normalizeThrottleAxis(analogRead(app::sender::kLeftStickYPin), app::sender::kInvertThrottle);
+  uint8_t escCalibrationThrottle = expandThrottleForEscCalibration(throttle);
   int8_t yaw = normalizeCenteredAxis(analogRead(app::sender::kLeftStickXPin), axisCenters.yaw, app::sender::kInvertYaw);
   int8_t pitchInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickYPin), axisCenters.pitch, app::sender::kInvertPitch);
   int8_t rollInput = normalizeCenteredAxis(analogRead(app::sender::kRightStickXPin), axisCenters.roll, app::sender::kInvertRoll);
@@ -391,7 +434,8 @@ LightControlPacket buildPacket(unsigned long nowMs) {
   packet.uptimeMs = nowMs;
   packet.armed = armed ? 1 : 0;
   packet.trimModeActive = trimModeActive ? 1 : 0;
-  packet.throttle = armed ? throttle : 0;
+  packet.escCalibrationActive = escCalibrationActive ? 1 : 0;
+  packet.throttle = escCalibrationActive ? escCalibrationThrottle : (armed ? throttle : 0);
   packet.yaw = armed ? yaw : 0;
   packet.pitch = (armed && !trimModeActive) ? pitchInput : 0;
   packet.roll = (armed && !trimModeActive) ? rollInput : 0;
@@ -421,6 +465,8 @@ void logPacket(const LightControlPacket &packet, esp_err_t result, unsigned long
   Serial.print(packet.armed);
   Serial.print(", trimMode=");
   Serial.print(packet.trimModeActive);
+  Serial.print(", escCal=");
+  Serial.print(packet.escCalibrationActive);
   Serial.print(", throttle=");
   Serial.print(packet.throttle);
   Serial.print(", yaw=");

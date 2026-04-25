@@ -38,6 +38,7 @@ static constexpr unsigned long kTrimActivationMs = 800;
 static constexpr unsigned long kTrimRepeatMs = 120;
 static constexpr unsigned long kConfigResetWindowMs = 900;
 static constexpr uint8_t kConfigResetPressCount = 3;
+static constexpr uint8_t kEscCalibrationPressCount = 4;
 static constexpr int8_t kTrimInputThresholdPercent = 35;
 static constexpr int8_t kTrimStep = 1;
 static constexpr int8_t kTrimLimit = 20;
@@ -86,6 +87,7 @@ static constexpr float kPitchAngleShiftDeg = 0.0f;
 static constexpr float kRollAngleShiftDeg = 0.0f;
 static constexpr float kPitchLevelOffsetDeg = -1.8f;
 static constexpr float kRollLevelOffsetDeg = -0.5f;
+static constexpr float kEmergencyStopAngleDeg = 30.0f;
 
 static constexpr int kImuSdaPin = 21;
 static constexpr int kImuSclPin = 22;
@@ -117,6 +119,6 @@ static constexpr uint8_t kArmedIdleThrottle = 1;
 static constexpr uint8_t kControlAuthorityIdleThrottle = 3;
 static constexpr float kOutputRiseRatePerSec = 140.0f;
 static constexpr float kOutputFallRatePerSec = 220.0f;
-static constexpr int8_t kMotorOutputBias[] = {0, 0, 30, 0};
+static constexpr int8_t kMotorOutputBias[] = {0, 0, 0, 0};
 }
 }

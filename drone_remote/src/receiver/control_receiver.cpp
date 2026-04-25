@@ -31,6 +31,7 @@ enum class ReceiverState {
   Ready,
   ArmBlocked,
   Armed,
+  EscCalibration,
   LinkHold,
   FailsafeLanding,
   Failsafe,
@@ -47,6 +48,7 @@ enum class ArmBlockReason {
   None,
   ImuNotReady,
   ThrottleHigh,
+  TiltExceeded,
 };
 
 LightControlPacket lastPacket = {};
@@ -74,6 +76,7 @@ float gyroBiasZ = 0.0f;
 bool receiverArmed = false;
 bool lastArmRequest = false;
 bool autoRearmPending = false;
+bool tiltCutoffLatched = false;
 ReceiverState receiverState = ReceiverState::Startup;
 ArmBlockReason armBlockReason = ArmBlockReason::None;
 LinkState lastObservedLinkState = LinkState::Lost;
@@ -93,6 +96,10 @@ constexpr uint8_t kMpuRegAccelStart = 0x3B;
 constexpr float kAccelScale = 16384.0f;
 constexpr float kGyroScale = 131.0f;
 constexpr int kImuWakeRetries = 5;
+
+bool isEmergencyTiltExceeded();
+void setAllMotors(uint8_t throttle);
+void engageTiltCutoff();
 
 float computeFilterAlpha(float dtSec, float timeConstantSec) {
   if (dtSec <= 0.0f || timeConstantSec <= 0.0f) {
@@ -163,6 +170,8 @@ const char *receiverStateName(ReceiverState state) {
       return "ARM_BLOCKED";
     case ReceiverState::Armed:
       return "ARMED";
+    case ReceiverState::EscCalibration:
+      return "ESC_CAL";
     case ReceiverState::LinkHold:
       return "LINK_HOLD";
     case ReceiverState::FailsafeLanding:
@@ -182,9 +191,16 @@ const char *armBlockReasonName(ArmBlockReason reason) {
       return "IMU_NOT_READY";
     case ArmBlockReason::ThrottleHigh:
       return "THROTTLE_HIGH";
+    case ArmBlockReason::TiltExceeded:
+      return "TILT_EXCEEDED";
   }
 
   return "UNKNOWN";
+}
+
+bool isEmergencyTiltExceeded() {
+  return fabsf(pitchDeg) > app::attitude::kEmergencyStopAngleDeg ||
+      fabsf(rollDeg) > app::attitude::kEmergencyStopAngleDeg;
 }
 
 uint32_t throttleToDuty(uint8_t throttle) {
@@ -248,6 +264,10 @@ bool canAcceptArm(const LightControlPacket &packet) {
 }
 
 ArmBlockReason getArmBlockReason(const LightControlPacket &packet) {
+  if (tiltCutoffLatched) {
+    return ArmBlockReason::TiltExceeded;
+  }
+
   if (!imuReady) {
     return ArmBlockReason::ImuNotReady;
   }
@@ -413,6 +433,10 @@ uint8_t computeFailsafeLandingThrottle(uint8_t lastThrottle, unsigned long packe
 LightControlPacket makeActiveControlPacket(const LightControlPacket &packet,
                                            LinkState linkState,
                                            unsigned long packetAgeMsValue) {
+  if (packet.escCalibrationActive) {
+    return packet;
+  }
+
   if (linkState != LinkState::Landing) {
     return packet;
   }
@@ -431,7 +455,24 @@ void updateReceiverArmState(const LightControlPacket &packet,
     receiverArmed = false;
     lastArmRequest = false;
     autoRearmPending = false;
+    tiltCutoffLatched = false;
     setReceiverState(ReceiverState::Startup, ArmBlockReason::ImuNotReady);
+    return;
+  }
+
+  if (tiltCutoffLatched) {
+    receiverArmed = false;
+    autoRearmPending = false;
+
+    if (!packet.armed && !isEmergencyTiltExceeded()) {
+      tiltCutoffLatched = false;
+      lastArmRequest = false;
+      setReceiverState(ReceiverState::Ready);
+      return;
+    }
+
+    lastArmRequest = packet.armed;
+    setReceiverState(ReceiverState::ArmBlocked, ArmBlockReason::TiltExceeded);
     return;
   }
 
@@ -677,6 +718,28 @@ void setAllMotors(uint8_t throttle) {
   }
 }
 
+void engageTiltCutoff() {
+  if (tiltCutoffLatched) {
+    return;
+  }
+
+  tiltCutoffLatched = true;
+  receiverArmed = false;
+  lastArmRequest = false;
+  autoRearmPending = false;
+  attitudeController.reset();
+  lastCorrections = {};
+  resetMotorOutputState();
+  setAllMotors(0);
+  setReceiverState(ReceiverState::ArmBlocked, ArmBlockReason::TiltExceeded);
+
+  Serial.print("emergency tilt stop, pitchDeg=");
+  Serial.print(pitchDeg, 2);
+  Serial.print(", rollDeg=");
+  Serial.print(rollDeg, 2);
+  Serial.println(", waiting for remote re-arm");
+}
+
 void setMotorThrottles(const uint8_t *throttles) {
   for (int i = 0; i < app::motor::kCount; ++i) {
     setMotor(i, throttles[i]);
@@ -816,6 +879,13 @@ receiver::AttitudeCorrections mixPacketToMotors(const LightControlPacket &packet
   return lastCorrections;
 }
 
+void mixEscCalibrationToMotors(const LightControlPacket &packet, uint8_t *output) {
+  uint8_t throttle = static_cast<uint8_t>(applyMotorOutputLimit(packet.throttle));
+  for (int i = 0; i < app::motor::kCount; ++i) {
+    output[i] = throttle;
+  }
+}
+
 void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
   if (len != static_cast<int>(sizeof(LightControlPacket))) {
     return;
@@ -870,26 +940,48 @@ void loopControlReceiver() {
   unsigned long currentPacketAgeMs = packetAgeMs(nowMs, packetMsSnapshot);
   LinkState linkState = classifyLinkState(currentPacketAgeMs);
   LightControlPacket activePacket = makeActiveControlPacket(packetSnapshot, linkState, currentPacketAgeMs);
+  bool escCalibrationMode = linkState != LinkState::Lost && activePacket.escCalibrationActive;
+
+  if (imuReady && !escCalibrationMode && isEmergencyTiltExceeded()) {
+    engageTiltCutoff();
+  }
+
   updateLinkStats(nowMs, currentPacketAgeMs, linkState);
   sendReceiverHello(nowMs);
-
-  updateReceiverArmState(packetSnapshot, linkState);
-  digitalWrite(app::kLedPin, receiverArmed ? HIGH : LOW);
 
   uint8_t requestedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
   uint8_t appliedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
   receiver::AttitudeCorrections appliedCorrections = {};
 
-  if (linkState != LinkState::Lost) {
-    appliedCorrections = mixPacketToMotors(activePacket, requestedMotorThrottle);
-    applyMotorSlew(requestedMotorThrottle, appliedMotorThrottle);
+  if (escCalibrationMode) {
+    receiverArmed = false;
+    lastArmRequest = false;
+    autoRearmPending = false;
+    attitudeController.reset();
+    lastCorrections = {};
+    setReceiverState(ReceiverState::EscCalibration);
+    mixEscCalibrationToMotors(activePacket, requestedMotorThrottle);
+    for (int i = 0; i < app::motor::kCount; ++i) {
+      appliedMotorThrottle[i] = requestedMotorThrottle[i];
+    }
+    resetMotorOutputState();
     setMotorThrottles(appliedMotorThrottle);
+  } else {
+    updateReceiverArmState(packetSnapshot, linkState);
+
+    if (linkState != LinkState::Lost) {
+      appliedCorrections = mixPacketToMotors(activePacket, requestedMotorThrottle);
+      applyMotorSlew(requestedMotorThrottle, appliedMotorThrottle);
+      setMotorThrottles(appliedMotorThrottle);
+    }
   }
+
+  digitalWrite(app::kLedPin, (receiverArmed || escCalibrationMode) ? HIGH : LOW);
 
   if (hadNewPacket) {
     uint8_t simulatedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
     receiver::AttitudeCorrections printedCorrections = appliedCorrections;
-    bool hasSimulatedMotors = !receiverArmed;
+    bool hasSimulatedMotors = !receiverArmed && !escCalibrationMode;
     if (hasSimulatedMotors) {
       printedCorrections = simulatePacketToMotors(packetSnapshot, simulatedMotorThrottle);
     }
@@ -900,6 +992,8 @@ void loopControlReceiver() {
       Serial.print(packetSnapshot.sequence);
       Serial.print(", armed=");
       Serial.print(packetSnapshot.armed);
+      Serial.print(", escCal=");
+      Serial.print(packetSnapshot.escCalibrationActive);
       Serial.print(", throttle=");
       Serial.print(packetSnapshot.throttle);
       Serial.print(", yaw=");
