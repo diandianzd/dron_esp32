@@ -126,5 +126,528 @@
 			(outputdirectory "")
 		)
 	)
+	(footprint "kicad_api_lib:LTC1992-2IMS8#TRPBF"
+		(layer "F.Cu")
+		(uuid "02a4918e-1639-4f41-ac77-68fb22a7263d")
+		(at 122.28 75.4985)
+		(property "Reference" "U1"
+			(at 0 -4.1979 0)
+			(unlocked yes)
+			(layer "F.SilkS")
+			(uuid "538a86c7-8434-4814-8808-c71a1d89bf18")
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Value" "LTC1992-2IMS8#TRPBF"
+			(at 0 4.1979 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(uuid "94d141ce-14a7-43d2-b8d7-4e7bfede7ab5")
+			(effects
+				(font
+					(size 0.762 0.762)
+				)
+			)
+		)
+		(property "Datasheet" "http://file.elecfans.com/web2/M00/05/F2/pYYBAGDkH_6AaHWbAAe-exuEs8c859.pdf"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "01c55915-be01-4605-946b-a6bce2557aa8")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "IC OPAMP DIFF 1 CIRCUIT 8MSOP"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "b9f4c60b-1c24-490a-a554-79d59bc000a0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "number_of_channels" "1"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "7971a7a6-4075-4a4e-8a32-74737efb541c")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "gain_bandwidth_product" "3.2 MHz, 4 MHz"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "73054dc3-b483-4e07-a9f5-3331e82dd422")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "huaqiu_pn" "G5145971"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "1124e135-d2c9-4c23-8e43-8ccb70963e04")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "input_bias_current" "2 pA"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "801df7a9-8984-4463-be6a-1c4f4f592133")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "input_offset_voltage" "250 μV"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "08af6c1d-fa94-4de3-a02a-372daca45521")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "input_resistance" "37.5 kΩ"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "fef2c62e-cd8e-4f48-82ba-d4d863d69c60")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "lead_free" "Lead Free"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "211e2ae2-b965-4f82-be8e-549f0ff6b08e")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "mount" "SMT"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "10731649-c380-465a-a073-c58f221aae34")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "cmrr" "55 dB"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "a612a452-fb6c-4e09-8c02-63fa27d9472a")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "number_of_circuits" "1"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "19e4d495-d182-4d6e-b1ab-45aaebc97aae")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "number_of_elements" "1"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "783499f5-8082-4ef7-9e76-9a716df4b7a1")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "operating_temperature" "-40 °C, 85 °C"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "dae6b351-8f80-4faf-8ccf-88d5d381b4e1")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "output_current_per_channel" "30 mA"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "4daec065-ec72-4624-9440-cd1befe6c02a")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "package" "MSOP-8"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "26a191a9-5e63-44cb-8ea7-52b401ceb406")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "packaging" "Tape and Reel"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "e537edb5-b87e-4980-9c2e-67cb25dc61a4")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "pins" "8"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "0c3672f8-c9d4-4f0e-8c50-0cc988e474eb")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "power_supply_rejection_ratio" "75 dB"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "f1369552-803c-4536-9ff0-d2b21c8a1fc8")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "supply_current" "700 μA"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "bac69f1b-1006-4002-bd0d-dbf872bc35b2")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "supply_voltage" "12 V, 2.4 V"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "4b9ad87e-e432-4c1a-93df-64c567a9e508")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "voltage_gain" "80 dB"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "4d524233-8729-4c46-90ba-c6b697b7794a")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "Manufacturer" "Analog Devices"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "c0147b65-807e-40aa-a0a9-42d27f8fe5ed")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "LTC1992-2IMS8#TRPBF"
+			(at 0 0 0)
+			(unlocked yes)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "d8afc1f1-c29c-4842-b722-1977057d6b29")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(path "/e2d58afa-4f85-47aa-994e-7e87630b8aec")
+		(sheetname "/")
+		(sheetfile "kicad_board.kicad_sch")
+		(units
+			(unit
+				(name "A")
+				(pins "8" "1" "4" "5" "3" "6" "7" "2")
+			)
+		)
+		(duplicate_pad_numbers_are_jumpers no)
+		(fp_line
+			(start -1.72 -1.72)
+			(end -1.378 -1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "c119bd01-f3d3-490f-8291-601d82384458")
+		)
+		(fp_line
+			(start -1.72 1.72)
+			(end -1.72 -1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "02bcbaf5-48c3-494f-bf8c-fc3db95200bc")
+		)
+		(fp_line
+			(start -1.378 1.72)
+			(end -1.72 1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "54aecb3a-fd4e-4d03-8a01-18c34e833988")
+		)
+		(fp_line
+			(start 1.378 -1.72)
+			(end 1.72 -1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "45441037-bbcd-48b5-a900-aaca0ad8c17c")
+		)
+		(fp_line
+			(start 1.72 -1.72)
+			(end 1.72 1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "5184d0d9-7292-4c4b-b4e8-23d8e154e5f8")
+		)
+		(fp_line
+			(start 1.72 1.72)
+			(end 1.378 1.72)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(layer "F.SilkS")
+			(uuid "180be51e-3b0f-4fbb-b8d0-84b689f477fa")
+		)
+		(fp_circle
+			(center -0.975 3.3985)
+			(end -0.975 3.1985)
+			(stroke
+				(width 0)
+				(type default)
+			)
+			(fill yes)
+			(layer "F.SilkS")
+			(uuid "22fa4a8c-b391-4df5-a29e-a2c3a7c1bccb")
+		)
+		(fp_poly
+			(pts
+				(xy -1.499 1.5) (xy 1.499 1.5) (xy 1.5 1.5) (xy 1.5 1.499) (xy 1.5 -1.499) (xy 1.5 -1.5) (xy 1.499 -1.5)
+				(xy -1.499 -1.5) (xy -1.5 -1.5) (xy -1.5 -1.499) (xy -1.5 1.499) (xy -1.5 1.5)
+			)
+			(stroke
+				(width 0.12)
+				(type default)
+			)
+			(fill no)
+			(layer "F.Fab")
+			(uuid "171a63dd-dacf-463b-9500-53f5c87397eb")
+		)
+		(fp_text user "${REFERENCE}"
+			(at 0 0 0)
+			(layer "F.Fab")
+			(uuid "294515ee-69a6-4c3e-ab0a-3256b8d44521")
+			(effects
+				(font
+					(size 0.762 0.762)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" smd rect
+			(at -0.975 2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1--IN-Pad1)")
+			(pinfunction "-IN_1")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "9df07b9b-5250-4beb-8e18-18f606706497")
+		)
+		(pad "2" smd rect
+			(at -0.325 2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1-VOCM-Pad2)")
+			(pinfunction "VOCM_2")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "743ae833-a3e1-4bb2-b7ef-3e04e17a1c62")
+		)
+		(pad "3" smd rect
+			(at 0.325 2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1-+VS-Pad3)")
+			(pinfunction "+VS_3")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "b52aa9ef-297c-423f-a11b-8552d98e594f")
+		)
+		(pad "4" smd rect
+			(at 0.975 2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1-+OUT-Pad4)")
+			(pinfunction "+OUT_4")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "f29e43f2-68da-4189-a470-5e8a9db6e7ad")
+		)
+		(pad "5" smd rect
+			(at 0.975 -2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1--OUT-Pad5)")
+			(pinfunction "-OUT_5")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "11b1acd2-54eb-443b-a142-bf0dd938068d")
+		)
+		(pad "6" smd rect
+			(at 0.325 -2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1--VS-Pad6)")
+			(pinfunction "-VS_6")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "8f567e0a-813c-44f0-8a5f-405268dacced")
+		)
+		(pad "7" smd rect
+			(at -0.325 -2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1-VMID-Pad7)")
+			(pinfunction "VMID_7")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "80dc1db1-88f7-4551-8b16-d0ad7ca9da86")
+		)
+		(pad "8" smd rect
+			(at -0.975 -2.3)
+			(size 0.406 1.397)
+			(layers "F.Cu" "F.Mask" "F.Paste")
+			(net "unconnected-(U1-+IN-Pad8)")
+			(pinfunction "+IN_8")
+			(pintype "passive")
+			(thermal_bridge_angle 45)
+			(uuid "769f3c10-dc9d-4dc4-b250-eb3f9595b6d4")
+		)
+		(embedded_fonts no)
+	)
 	(embedded_fonts no)
 )
