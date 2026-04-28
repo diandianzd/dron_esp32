@@ -25,6 +25,8 @@ uint8_t consecutiveSendErrors = 0;
 Preferences preferences;
 uint8_t receiverMac[6] = {0, 0, 0, 0, 0, 0};
 
+constexpr unsigned long kStatusLedBlinkIntervalMs = 250;
+
 constexpr const char *kPreferencesNamespace = "sender_ctl";
 constexpr const char *kPreferencesTrimKey = "motor_trim";
 
@@ -102,6 +104,21 @@ void saveStoredTrim() {
 }
 
 void printTrimValues(const int8_t *trimValues);
+
+void updateStatusLed(bool communicationActive, bool outputArmed, unsigned long nowMs) {
+  if (outputArmed) {
+    digitalWrite(app::kLedPin, HIGH);
+    return;
+  }
+
+  if (!communicationActive) {
+    digitalWrite(app::kLedPin, LOW);
+    return;
+  }
+
+  bool ledOn = ((nowMs / kStatusLedBlinkIntervalMs) % 2) == 0;
+  digitalWrite(app::kLedPin, ledOn ? HIGH : LOW);
+}
 
 void clearTrimShortPressTracking() {
   trimResetWindowStartedMs = 0;
@@ -605,6 +622,6 @@ void loopControlSender() {
     consecutiveSendErrors = 0;
   }
 
-  digitalWrite(app::kLedPin, packet.armed ? HIGH : LOW);
+  updateStatusLed(hasBoundReceiver, packet.armed != 0, nowMs);
   logPacket(packet, result, nowMs);
 }

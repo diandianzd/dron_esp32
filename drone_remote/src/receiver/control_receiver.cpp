@@ -90,6 +90,7 @@ uint16_t linkStatsRecoveryCount = 0;
 bool senderMacKnown = false;
 uint8_t senderMac[6] = {0, 0, 0, 0, 0, 0};
 uint8_t receiverMac[6] = {0, 0, 0, 0, 0, 0};
+uint8_t imuAddress = app::attitude::kImuAddress;
 float motorOutputState[app::motor::kCount] = {0.0f, 0.0f, 0.0f, 0.0f};
 receiver::AttitudeCorrections lastCorrections = {};
 receiver::AttitudeController attitudeController(receiver::defaultAttitudeControllerConfig());
@@ -99,12 +100,14 @@ constexpr uint8_t kMpuRegAccelStart = 0x3B;
 constexpr float kAccelScale = 16384.0f;
 constexpr float kGyroScale = 131.0f;
 constexpr int kImuWakeRetries = 5;
+constexpr unsigned long kStatusLedBlinkIntervalMs = 250;
 
 bool isEmergencyTiltExceeded();
 void setAllMotors(uint8_t throttle);
 void engageTiltCutoff();
 float currentSafetyTiltMagnitudeDeg();
 float computeTiltPowerLimitScale();
+void updateStatusLed(bool communicationActive, bool outputActive, unsigned long nowMs);
 
 float computeFilterAlpha(float dtSec, float timeConstantSec) {
   if (dtSec <= 0.0f || timeConstantSec <= 0.0f) {
@@ -240,6 +243,21 @@ float computeTiltPowerLimitScale() {
 
   float progress = (tiltMagnitudeDeg - app::attitude::kTiltPowerLimitAngleDeg) / limitSpanDeg;
   return app::clampValue(1.0f - progress, 0.0f, 1.0f);
+}
+
+void updateStatusLed(bool communicationActive, bool outputActive, unsigned long nowMs) {
+  if (outputActive) {
+    digitalWrite(app::kLedPin, HIGH);
+    return;
+  }
+
+  if (!communicationActive) {
+    digitalWrite(app::kLedPin, LOW);
+    return;
+  }
+
+  bool ledOn = ((nowMs / kStatusLedBlinkIntervalMs) % 2) == 0;
+  digitalWrite(app::kLedPin, ledOn ? HIGH : LOW);
 }
 
 uint32_t throttleToDuty(uint8_t throttle) {
@@ -568,22 +586,67 @@ void printTrimValues(const int8_t *trimValues) {
   app::printNumericArray(Serial, trimValues, app::motor::kCount);
 }
 
+bool isI2cDevicePresent(uint8_t address) {
+  Wire.beginTransmission(address);
+  return Wire.endTransmission() == 0;
+}
+
+void printDetectedI2cDevices() {
+  bool foundAny = false;
+  Serial.print("I2C scan on SDA=");
+  Serial.print(app::attitude::kImuSdaPin);
+  Serial.print(", SCL=");
+  Serial.print(app::attitude::kImuSclPin);
+  Serial.print(":");
+
+  for (uint8_t address = 0x08; address < 0x78; ++address) {
+    if (!isI2cDevicePresent(address)) {
+      continue;
+    }
+
+    Serial.print(foundAny ? ", 0x" : " 0x");
+    if (address < 0x10) {
+      Serial.print('0');
+    }
+    Serial.print(address, HEX);
+    foundAny = true;
+  }
+
+  if (!foundAny) {
+    Serial.print(" none");
+  }
+  Serial.println();
+}
+
+bool detectImuAddress() {
+  constexpr uint8_t kCandidateAddresses[] = {app::attitude::kImuAddress, 0x69};
+  for (uint8_t address : kCandidateAddresses) {
+    if (isI2cDevicePresent(address)) {
+      imuAddress = address;
+      return true;
+    }
+  }
+
+  printDetectedI2cDevices();
+  return false;
+}
+
 bool writeImuRegister(uint8_t reg, uint8_t value) {
-  Wire.beginTransmission(app::attitude::kImuAddress);
+  Wire.beginTransmission(imuAddress);
   Wire.write(reg);
   Wire.write(value);
   return Wire.endTransmission() == 0;
 }
 
 bool readImuSample(ImuSample &sample) {
-  Wire.beginTransmission(app::attitude::kImuAddress);
+  Wire.beginTransmission(imuAddress);
   Wire.write(kMpuRegAccelStart);
   if (Wire.endTransmission(false) != 0) {
     return false;
   }
 
   constexpr uint8_t kExpectedBytes = 14;
-  uint8_t received = Wire.requestFrom(static_cast<int>(app::attitude::kImuAddress), static_cast<int>(kExpectedBytes), static_cast<int>(true));
+  uint8_t received = Wire.requestFrom(static_cast<int>(imuAddress), static_cast<int>(kExpectedBytes), static_cast<int>(true));
   if (received != kExpectedBytes) {
     return false;
   }
@@ -646,6 +709,12 @@ bool setupImu() {
   Wire.begin(app::attitude::kImuSdaPin, app::attitude::kImuSclPin);
   Wire.setClock(400000);
 
+  if (!detectImuAddress()) {
+    Serial.print("MPU6050 not detected on 0x68/0x69");
+    Serial.println();
+    return false;
+  }
+
   bool wakeOk = false;
   for (int attempt = 0; attempt < kImuWakeRetries; ++attempt) {
     delay(50);
@@ -688,6 +757,11 @@ bool setupImu() {
   Serial.print(app::attitude::kImuSdaPin);
   Serial.print(", SCL=");
   Serial.print(app::attitude::kImuSclPin);
+  Serial.print(", addr=0x");
+  if (imuAddress < 0x10) {
+    Serial.print('0');
+  }
+  Serial.print(imuAddress, HEX);
   Serial.print(", pitch=");
   Serial.print(pitchDeg, 2);
   Serial.print(", roll=");
@@ -976,7 +1050,7 @@ void onDataRecv(const uint8_t *macAddr, const uint8_t *incomingData, int len) {
 bool setupControlReceiver() {
   imuReady = setupImu();
   if (!imuReady) {
-    return false;
+    Serial.println("Receiver continuing without IMU; arming remains blocked");
   }
 
   esp_wifi_get_mac(WIFI_IF_STA, receiverMac);
@@ -1045,7 +1119,7 @@ void loopControlReceiver() {
     }
   }
 
-  digitalWrite(app::kLedPin, (receiverArmed || escCalibrationMode) ? HIGH : LOW);
+  updateStatusLed(linkState != LinkState::Lost, receiverArmed || escCalibrationMode, nowMs);
 
   if (hadNewPacket) {
     uint8_t simulatedMotorThrottle[app::motor::kCount] = {0, 0, 0, 0};
