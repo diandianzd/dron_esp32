@@ -5,7 +5,7 @@
 	(uuid "a7dd97f2-6514-429e-add2-405726f2088f")
 	(paper "A4")
 	(lib_symbols
-		(symbol "LTC1992-2IMS8#TRPBF:LTC1992-5IMS8#TRPBF"
+		(symbol "74HC165M_TR:74HC165M_TR"
 			(pin_names
 				(offset 1.0142)
 			)
@@ -15,7 +15,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "U?"
-				(at 0 12.1157 0)
+				(at 0 17.1957 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -24,8 +24,8 @@
 					)
 				)
 			)
-			(property "Value" "LTC1992-2IMS8#TRPBF"
-				(at 0 10.3377 0)
+			(property "Value" "74HC165M/TR"
+				(at 0 15.4177 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -34,19 +34,8 @@
 					)
 				)
 			)
-			(property "Footprint" "kicad_api_lib:LTC1992-2IMS8#TRPBF"
-				(at 0 8.89 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" "http://file.elecfans.com/web2/M00/05/F2/pYYBAGDkH_6AaHWbAAe-exuEs8c859.pdf"
-				(at 0 8.89 0)
+			(property "Footprint" "kicad_api_lib:74HC165M_TR"
+				(at 0 13.97 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -56,8 +45,8 @@
 					)
 				)
 			)
-			(property "Description" "IC OPAMP DIFF 1 CIRCUIT 8MSOP"
-				(at 0 8.89 0)
+			(property "Datasheet" "http://file.elecfans.com/web2/M00/A2/0A/pYYBAGRHgZWAaTFWABZK6-VQuC4165.pdf"
+				(at 0 13.97 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -67,7 +56,18 @@
 					)
 				)
 			)
-			(property "number_of_channels" "1"
+			(property "Description" "Shift Registers SOP16_150MIL VCC=2~6V Icc=50mA"
+				(at 0 13.97 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "MPN" "74HC165M/TR"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -78,7 +78,7 @@
 					)
 				)
 			)
-			(property "gain_bandwidth_product" "3.2 MHz, 4 MHz"
+			(property "Manufacturer" "HGSEMI"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -89,7 +89,7 @@
 					)
 				)
 			)
-			(property "huaqiu_pn" "G5145971"
+			(property "clock_frequency" "25 MHz"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -100,7 +100,7 @@
 					)
 				)
 			)
-			(property "input_bias_current" "2 pA"
+			(property "huaqiu_pn" "G4725773"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -111,7 +111,7 @@
 					)
 				)
 			)
-			(property "input_offset_voltage" "250 μV"
+			(property "lead_free" "Yes"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -122,7 +122,7 @@
 					)
 				)
 			)
-			(property "input_resistance" "37.5 kΩ"
+			(property "logic_type" "串行输入，并行输出"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -133,7 +133,468 @@
 					)
 				)
 			)
-			(property "lead_free" "Lead Free"
+			(property "mount" "表面贴装"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "number_of_circuits" "8"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "number_of_digits" "8"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "number_of_ios" "8"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "package" "SOP-16"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "packaging" "2500pcs"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "74HC165M_TR_1_1"
+				(rectangle
+					(start -11.43 -13.97)
+					(end 11.43 13.97)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin passive line
+					(at 15.24 5.08 180)
+					(length 3.81)
+					(name "SH/LD#"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 10.16 180)
+					(length 3.81)
+					(name "CLK"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 10.16 0)
+					(length 3.81)
+					(name "E"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 7.62 0)
+					(length 3.81)
+					(name "F"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 5.08 0)
+					(length 3.81)
+					(name "G"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 2.54 0)
+					(length 3.81)
+					(name "H"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 -5.08 180)
+					(length 3.81)
+					(name "Q#H"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 -10.16 180)
+					(length 3.81)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 -2.54 180)
+					(length 3.81)
+					(name "QH"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 2.54 180)
+					(length 3.81)
+					(name "SER"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 -2.54 0)
+					(length 3.81)
+					(name "A"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 -5.08 0)
+					(length 3.81)
+					(name "B"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 -7.62 0)
+					(length 3.81)
+					(name "C"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 12.7 0)
+					(length 3.81)
+					(name "D"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 12.7 180)
+					(length 3.81)
+					(name "CLK_INH"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 -12.7 0)
+					(length 3.81)
+					(name "VCC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "ESP32-S3-WROOM-1-N16R8:ESP_ESP32-S3-WROOM-1"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "U"
+				(at 0 37.084 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "ESP32-S3-WROOM-1-N16R8"
+				(at 0 -37.338 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "kicad_api_lib:ESP32-S3-WROOM-1-N16R8"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" "http://file.elecfans.com/web2/M00/76/EF/pYYBAGNgEK6AAC1mAA28CFh-Jy4472.pdf"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "2.4GHz Wi-Fi(802.11 b/g/n)+Bluetooth®5(LE)模组内置ESP32-S3系列芯片，Xtensa®双核32位LX7处理器Flash最大可选16MB，PSRAM最大可选16MB最多36个GPIO，丰富的外设板载PCB天线或外部天线连接器"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "MPN" "ESP32-S3-WROOM-1-N16R8"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Manufacturer" "Espressif Systems"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "grade" "Industrial"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "huaqiu_pn" "G6596347"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -155,7 +616,7 @@
 					)
 				)
 			)
-			(property "cmrr" "55 dB"
+			(property "package" "nan"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -166,153 +627,10 @@
 					)
 				)
 			)
-			(property "number_of_circuits" "1"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "number_of_elements" "1"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "operating_temperature" "-40 °C, 85 °C"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "output_current_per_channel" "30 mA"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "package" "MSOP-8"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "packaging" "Tape and Reel"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "pins" "8"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "power_supply_rejection_ratio" "75 dB"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "supply_current" "700 μA"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "supply_voltage" "12 V, 2.4 V"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "voltage_gain" "80 dB"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Manufacturer" "Analog Devices"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "MPN" "LTC1992-2IMS8#TRPBF"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "LTC1992-5IMS8#TRPBF_1_1"
+			(symbol "ESP_ESP32-S3-WROOM-1_0_1"
 				(rectangle
-					(start -10.16 -11.43)
-					(end 10.16 8.89)
+					(start -12.7 33.02)
+					(end 12.7 -33.02)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -321,10 +639,158 @@
 						(type background)
 					)
 				)
-				(pin passive line
-					(at -13.97 5.08 0)
-					(length 3.81)
-					(name "-IN"
+			)
+			(symbol "ESP_ESP32-S3-WROOM-1_1_0"
+				(pin power_in line
+					(at 15.24 -12.7 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "42"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -15.24 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "43"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -17.78 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "44"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -20.32 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "45"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -22.86 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "46"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -25.4 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "47"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -27.94 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "48"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -30.48 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "49"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "ESP_ESP32-S3-WROOM-1_1_1"
+				(pin power_in line
+					(at 15.24 -5.08 180)
+					(length 2.54)
+					(name "GND"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -339,10 +805,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at 13.97 2.54 180)
-					(length 3.81)
-					(name "VOCM"
+				(pin power_in line
+					(at -15.24 -30.48 0)
+					(length 2.54)
+					(name "3V3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -357,10 +823,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -13.97 -7.62 0)
-					(length 3.81)
-					(name "+VS"
+				(pin input line
+					(at -15.24 30.48 0)
+					(length 2.54)
+					(name "EN"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -375,10 +841,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -13.97 0 0)
-					(length 3.81)
-					(name "+OUT"
+				(pin bidirectional line
+					(at -15.24 17.78 0)
+					(length 2.54)
+					(name "IO4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -393,10 +859,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -13.97 -2.54 0)
-					(length 3.81)
-					(name "-OUT"
+				(pin bidirectional line
+					(at -15.24 15.24 0)
+					(length 2.54)
+					(name "IO5"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -411,10 +877,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -13.97 -10.16 0)
-					(length 3.81)
-					(name "-VS"
+				(pin bidirectional line
+					(at -15.24 12.7 0)
+					(length 2.54)
+					(name "IO6"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -429,10 +895,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at 13.97 7.62 180)
-					(length 3.81)
-					(name "VMID"
+				(pin bidirectional line
+					(at -15.24 10.16 0)
+					(length 2.54)
+					(name "IO7"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -447,10 +913,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -13.97 7.62 0)
-					(length 3.81)
-					(name "+IN"
+				(pin bidirectional line
+					(at -15.24 -10.16 0)
+					(length 2.54)
+					(name "IO15"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -465,13 +931,607 @@
 						)
 					)
 				)
+				(pin bidirectional line
+					(at -15.24 -12.7 0)
+					(length 2.54)
+					(name "IO16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -15.24 0)
+					(length 2.54)
+					(name "IO17"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -17.78 0)
+					(length 2.54)
+					(name "IO18"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 7.62 0)
+					(length 2.54)
+					(name "IO8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -20.32 0)
+					(length 2.54)
+					(name "IO19"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -22.86 0)
+					(length 2.54)
+					(name "IO20"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 20.32 0)
+					(length 2.54)
+					(name "IO3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 2.54 180)
+					(length 2.54)
+					(name "IO46"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 5.08 0)
+					(length 2.54)
+					(name "IO9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "17"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 2.54 0)
+					(length 2.54)
+					(name "IO10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "18"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 0 0)
+					(length 2.54)
+					(name "IO11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "19"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -2.54 0)
+					(length 2.54)
+					(name "IO12"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "20"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -5.08 0)
+					(length 2.54)
+					(name "IO13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "21"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -7.62 0)
+					(length 2.54)
+					(name "IO14"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "22"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 -25.4 0)
+					(length 2.54)
+					(name "IO21"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "23"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 0 180)
+					(length 2.54)
+					(name "IO47"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "24"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 -2.54 180)
+					(length 2.54)
+					(name "IO48"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "25"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 5.08 180)
+					(length 2.54)
+					(name "IO45"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "26"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 27.94 0)
+					(length 2.54)
+					(name "IO0"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "27"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 25.4 180)
+					(length 2.54)
+					(name "IO35"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "28"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 22.86 180)
+					(length 2.54)
+					(name "IO36"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "29"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 20.32 180)
+					(length 2.54)
+					(name "IO37"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "30"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 17.78 180)
+					(length 2.54)
+					(name "IO38"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "31"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 15.24 180)
+					(length 2.54)
+					(name "IO39"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "32"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 12.7 180)
+					(length 2.54)
+					(name "IO40"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "33"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 10.16 180)
+					(length 2.54)
+					(name "IO41"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "34"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 7.62 180)
+					(length 2.54)
+					(name "IO42"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "35"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 30.48 180)
+					(length 2.54)
+					(name "RXD0"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "36"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at 15.24 27.94 180)
+					(length 2.54)
+					(name "TXD0"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "37"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 22.86 0)
+					(length 2.54)
+					(name "IO2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "38"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -15.24 25.4 0)
+					(length 2.54)
+					(name "IO1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "39"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -7.62 180)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "40"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -10.16 180)
+					(length 2.54)
+					(name "EPAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "41"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
 			)
 			(embedded_fonts no)
 		)
 	)
 	(symbol
-		(lib_id "LTC1992-2IMS8#TRPBF:LTC1992-5IMS8#TRPBF")
-		(at 115.57 78.74 0)
+		(lib_id "ESP32-S3-WROOM-1-N16R8:ESP_ESP32-S3-WROOM-1")
+		(at 62.23 92.71 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -480,9 +1540,9 @@
 		(in_pos_files yes)
 		(dnp no)
 		(fields_autoplaced yes)
-		(uuid "e2d58afa-4f85-47aa-994e-7e87630b8aec")
+		(uuid "6637507e-c157-4210-8a39-bc570c5618a8")
 		(property "Reference" "U1"
-			(at 115.57 64.77 0)
+			(at 62.23 54.61 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -491,8 +1551,8 @@
 				)
 			)
 		)
-		(property "Value" "LTC1992-2IMS8#TRPBF"
-			(at 115.57 67.31 0)
+		(property "Value" "ESP32-S3-WROOM-1-N16R8"
+			(at 62.23 57.15 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -501,8 +1561,8 @@
 				)
 			)
 		)
-		(property "Footprint" "kicad_api_lib:LTC1992-2IMS8#TRPBF"
-			(at 115.57 69.85 0)
+		(property "Footprint" "kicad_api_lib:ESP32-S3-WROOM-1-N16R8"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -512,8 +1572,8 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://file.elecfans.com/web2/M00/05/F2/pYYBAGDkH_6AaHWbAAe-exuEs8c859.pdf"
-			(at 115.57 69.85 0)
+		(property "Datasheet" "http://file.elecfans.com/web2/M00/76/EF/pYYBAGNgEK6AAC1mAA28CFh-Jy4472.pdf"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -523,8 +1583,8 @@
 				)
 			)
 		)
-		(property "Description" "IC OPAMP DIFF 1 CIRCUIT 8MSOP"
-			(at 115.57 69.85 0)
+		(property "Description" "2.4GHz Wi-Fi(802.11 b/g/n)+Bluetooth®5(LE)模组内置ESP32-S3系列芯片，Xtensa®双核32位LX7处理器Flash最大可选16MB，PSRAM最大可选16MB最多36个GPIO，丰富的外设板载PCB天线或外部天线连接器"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -534,8 +1594,8 @@
 				)
 			)
 		)
-		(property "number_of_channels" "1"
-			(at 115.57 78.74 0)
+		(property "MPN" "ESP32-S3-WROOM-1-N16R8"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -545,8 +1605,8 @@
 				)
 			)
 		)
-		(property "gain_bandwidth_product" "3.2 MHz, 4 MHz"
-			(at 115.57 78.74 0)
+		(property "Manufacturer" "Espressif Systems"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -556,8 +1616,8 @@
 				)
 			)
 		)
-		(property "huaqiu_pn" "G5145971"
-			(at 115.57 78.74 0)
+		(property "grade" "Industrial"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -567,41 +1627,8 @@
 				)
 			)
 		)
-		(property "input_bias_current" "2 pA"
-			(at 115.57 78.74 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "input_offset_voltage" "250 μV"
-			(at 115.57 78.74 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "input_resistance" "37.5 kΩ"
-			(at 115.57 78.74 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "lead_free" "Lead Free"
-			(at 115.57 78.74 0)
+		(property "huaqiu_pn" "G6596347"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -612,7 +1639,7 @@
 			)
 		)
 		(property "mount" "SMT"
-			(at 115.57 78.74 0)
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -622,8 +1649,8 @@
 				)
 			)
 		)
-		(property "cmrr" "55 dB"
-			(at 115.57 78.74 0)
+		(property "package" "nan"
+			(at 62.23 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -633,8 +1660,196 @@
 				)
 			)
 		)
-		(property "number_of_circuits" "1"
-			(at 115.57 78.74 0)
+		(pin "48"
+			(uuid "b258e44d-f080-4ddb-a8b7-7cf7faf5807f")
+		)
+		(pin "25"
+			(uuid "a545e396-50eb-43ca-a28a-421868ab7002")
+		)
+		(pin "26"
+			(uuid "a15f089e-41c1-4c0f-bef3-5a4c217a2c3f")
+		)
+		(pin "27"
+			(uuid "52b6b692-36a5-4874-a133-0edf46f8f3ed")
+		)
+		(pin "28"
+			(uuid "cd838625-5d30-406f-a43c-3fd91754abc0")
+		)
+		(pin "29"
+			(uuid "e03fb7dd-6209-4a65-b20c-acc9f09c09cf")
+		)
+		(pin "30"
+			(uuid "f91a3625-da24-49fe-96b3-7d288ae686bf")
+		)
+		(pin "31"
+			(uuid "0f851e5b-d112-4552-b68e-260b321a97f5")
+		)
+		(pin "32"
+			(uuid "649d1061-7654-4cfe-8c60-36c564c5129f")
+		)
+		(pin "33"
+			(uuid "b2056693-625e-4793-9e2f-5818ef11f0be")
+		)
+		(pin "34"
+			(uuid "f0d6122f-33c7-4f3f-af9f-8546330e9028")
+		)
+		(pin "35"
+			(uuid "d32bbdac-d4bb-4847-a4dd-779495282bc2")
+		)
+		(pin "36"
+			(uuid "85ec65ca-e45f-4463-9043-35633fc89bda")
+		)
+		(pin "37"
+			(uuid "112502c7-adfa-4bf0-bb8d-4d5131603dcc")
+		)
+		(pin "38"
+			(uuid "d6bef2df-06bc-4d0c-9d9b-df8555ee8cd6")
+		)
+		(pin "39"
+			(uuid "cf809e33-a7f9-4ddb-99c9-f81093461b1f")
+		)
+		(pin "40"
+			(uuid "92cfa480-cb38-4a8b-bce4-6b82ea794c0f")
+		)
+		(pin "41"
+			(uuid "605907e6-70b3-41bf-aa7e-47a02b38e61d")
+		)
+		(pin "42"
+			(uuid "59fcf0ca-e6ae-4a15-a7a5-edfdc664c617")
+		)
+		(pin "44"
+			(uuid "b8795812-2fa8-44de-8360-5a4d37a87326")
+		)
+		(pin "43"
+			(uuid "4d67885a-8dbb-4a10-a0e3-9e320a7bb857")
+		)
+		(pin "45"
+			(uuid "e81531bb-a68e-407d-b8b0-545dc755491a")
+		)
+		(pin "46"
+			(uuid "72c6bc37-e475-411e-a57a-f74be4d9a5b0")
+		)
+		(pin "47"
+			(uuid "9db32c79-0d80-4cde-8942-bfcb806bbc7d")
+		)
+		(pin "49"
+			(uuid "cfd33264-5356-4360-8956-6d66b2aec7ec")
+		)
+		(pin "1"
+			(uuid "ef0dc6b7-46df-4649-8100-da59bce7e8c4")
+		)
+		(pin "2"
+			(uuid "6598c40c-5b7a-4b9a-8841-63ac0c728e9e")
+		)
+		(pin "3"
+			(uuid "fa1c8685-fb8d-4a6f-8e64-c0a4b71f180e")
+		)
+		(pin "4"
+			(uuid "69b68906-2fbd-41a1-a6cc-aadc4198fcd7")
+		)
+		(pin "5"
+			(uuid "f58397d2-d99b-4e4a-b658-edf4562f8373")
+		)
+		(pin "6"
+			(uuid "818c7edc-1d96-484a-b5da-98d1d702a694")
+		)
+		(pin "7"
+			(uuid "2b2bc09c-c405-419f-875d-e5a3aefed770")
+		)
+		(pin "8"
+			(uuid "e68ed4d3-98c2-475d-b22f-decee0976859")
+		)
+		(pin "9"
+			(uuid "afb2a92b-c495-4393-9c34-351ff11966fc")
+		)
+		(pin "10"
+			(uuid "72dd2a23-d9ee-4576-baff-6b4eeec34d6f")
+		)
+		(pin "11"
+			(uuid "dbafdacd-664e-4457-8ff4-7f16aab6f855")
+		)
+		(pin "12"
+			(uuid "9cdeda22-2bbf-464d-bc16-7fc8243eddb8")
+		)
+		(pin "13"
+			(uuid "fc5b503d-091e-4f9f-bebf-05b827b40513")
+		)
+		(pin "14"
+			(uuid "a21e12ac-bad3-46c0-b1af-e60437805a4f")
+		)
+		(pin "15"
+			(uuid "3a5fabc5-9040-47fb-b45f-6cc84785bd36")
+		)
+		(pin "16"
+			(uuid "338dee45-6c28-4ad6-b2bb-0a84ac1fdc1c")
+		)
+		(pin "17"
+			(uuid "c0e402b9-55c9-45f7-b538-7f1cef8d355e")
+		)
+		(pin "18"
+			(uuid "82d1c47c-8d5c-4578-9857-1244cfc7ea7d")
+		)
+		(pin "19"
+			(uuid "395df2d0-d99b-4ded-a5a7-45fc9409cbb3")
+		)
+		(pin "20"
+			(uuid "12ee7d5b-c6fa-43a5-a0f5-b5147fabfd82")
+		)
+		(pin "21"
+			(uuid "500312b4-6d62-446f-985c-0515d7ca4d6f")
+		)
+		(pin "22"
+			(uuid "d9c07d9a-957b-442f-b9cb-5029373fcca0")
+		)
+		(pin "23"
+			(uuid "983e357a-767c-4749-9283-eb72c17d1ccf")
+		)
+		(pin "24"
+			(uuid "0f1ab434-aa04-436e-8995-77c87e4718a2")
+		)
+		(instances
+			(project "kicad_board"
+				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
+					(reference "U1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "74HC165M_TR:74HC165M_TR")
+		(at 144.78 121.92 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "83ad4b4a-a0ac-49f1-9fad-038c4ca4dee1")
+		(property "Reference" "U2"
+			(at 144.78 102.87 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "74HC165M/TR"
+			(at 144.78 105.41 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "kicad_api_lib:74HC165M_TR"
+			(at 144.78 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -644,8 +1859,8 @@
 				)
 			)
 		)
-		(property "number_of_elements" "1"
-			(at 115.57 78.74 0)
+		(property "Datasheet" "http://file.elecfans.com/web2/M00/A2/0A/pYYBAGRHgZWAaTFWABZK6-VQuC4165.pdf"
+			(at 144.78 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -655,8 +1870,8 @@
 				)
 			)
 		)
-		(property "operating_temperature" "-40 °C, 85 °C"
-			(at 115.57 78.74 0)
+		(property "Description" "Shift Registers SOP16_150MIL VCC=2~6V Icc=50mA"
+			(at 144.78 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -666,8 +1881,8 @@
 				)
 			)
 		)
-		(property "output_current_per_channel" "30 mA"
-			(at 115.57 78.74 0)
+		(property "MPN" "74HC165M/TR"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -677,8 +1892,8 @@
 				)
 			)
 		)
-		(property "package" "MSOP-8"
-			(at 115.57 78.74 0)
+		(property "Manufacturer" "HGSEMI"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -688,8 +1903,8 @@
 				)
 			)
 		)
-		(property "packaging" "Tape and Reel"
-			(at 115.57 78.74 0)
+		(property "clock_frequency" "25 MHz"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -699,8 +1914,8 @@
 				)
 			)
 		)
-		(property "pins" "8"
-			(at 115.57 78.74 0)
+		(property "huaqiu_pn" "G4725773"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -710,8 +1925,8 @@
 				)
 			)
 		)
-		(property "power_supply_rejection_ratio" "75 dB"
-			(at 115.57 78.74 0)
+		(property "lead_free" "Yes"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -721,8 +1936,8 @@
 				)
 			)
 		)
-		(property "supply_current" "700 μA"
-			(at 115.57 78.74 0)
+		(property "logic_type" "串行输入，并行输出"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -732,8 +1947,8 @@
 				)
 			)
 		)
-		(property "supply_voltage" "12 V, 2.4 V"
-			(at 115.57 78.74 0)
+		(property "mount" "表面贴装"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -743,8 +1958,8 @@
 				)
 			)
 		)
-		(property "voltage_gain" "80 dB"
-			(at 115.57 78.74 0)
+		(property "number_of_circuits" "8"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -754,8 +1969,8 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Analog Devices"
-			(at 115.57 78.74 0)
+		(property "number_of_digits" "8"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -765,8 +1980,30 @@
 				)
 			)
 		)
-		(property "MPN" "LTC1992-2IMS8#TRPBF"
-			(at 115.57 78.74 0)
+		(property "number_of_ios" "8"
+			(at 144.78 121.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "package" "SOP-16"
+			(at 144.78 121.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "packaging" "2500pcs"
+			(at 144.78 121.92 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -777,33 +2014,57 @@
 			)
 		)
 		(pin "1"
-			(uuid "e47f9259-2bdd-42c1-b95b-99532a8bee48")
+			(uuid "4707a971-45c1-43c3-a664-9b0be4d7b41e")
 		)
-		(pin "2"
-			(uuid "b1379728-b075-432c-a451-f7c1e8eb524b")
+		(pin "14"
+			(uuid "c1be0b9d-801b-4579-beba-0d974dd3aec9")
 		)
-		(pin "3"
-			(uuid "191a6cea-a854-4ccd-a481-6f68dbfc26a3")
+		(pin "15"
+			(uuid "e4c7a740-3ee1-407a-8b6c-6fe5a09347cc")
 		)
-		(pin "4"
-			(uuid "340d9b2b-5cfa-4e58-b560-d132fbb95931")
-		)
-		(pin "5"
-			(uuid "6eecad4b-5104-4211-ad55-0356943edd8e")
-		)
-		(pin "6"
-			(uuid "8a99475a-1e83-446b-83af-5709a8ed4301")
-		)
-		(pin "7"
-			(uuid "c7fb8b08-d3dd-419b-a487-e33a0a99999f")
+		(pin "16"
+			(uuid "79c23df8-e389-4082-815d-8bd8e9d5d333")
 		)
 		(pin "8"
-			(uuid "1e686f87-cb96-449d-b7f5-ed18d3b95965")
+			(uuid "0cf5e2e6-ce52-4b4c-98e5-1cd1bd25a872")
+		)
+		(pin "10"
+			(uuid "32d0e692-4ef5-472d-96e6-55be3600e1cd")
+		)
+		(pin "12"
+			(uuid "bd1e4955-f623-4593-b3ca-8605d3204001")
+		)
+		(pin "13"
+			(uuid "723d8004-8492-4b8f-831d-458dea1699b5")
+		)
+		(pin "11"
+			(uuid "cf023ef0-48d1-4852-87cf-43756636d1b1")
+		)
+		(pin "7"
+			(uuid "14a5e3fd-83ab-4f94-869d-9dded77634d6")
+		)
+		(pin "6"
+			(uuid "ae0eeaa0-13b5-46e1-a72f-1c1df290b75c")
+		)
+		(pin "5"
+			(uuid "9e816033-4594-4e79-8bf7-a1cb0f6b311d")
+		)
+		(pin "4"
+			(uuid "cd14ced7-8140-4a69-bd19-8105c0d9fae9")
+		)
+		(pin "2"
+			(uuid "bee95bf8-b58c-4f01-b168-ee005e955157")
+		)
+		(pin "3"
+			(uuid "040a374f-9825-47f0-b67d-fc58e3c93c51")
+		)
+		(pin "9"
+			(uuid "430a9758-0814-4480-b989-5a2d6264b950")
 		)
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "U1")
+					(reference "U2")
 					(unit 1)
 				)
 			)
