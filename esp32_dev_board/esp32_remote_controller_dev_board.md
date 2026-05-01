@@ -54,7 +54,7 @@
 - `SD_SCK` → 共用 `GPIO12`
 - `SD_MOSI` → 共用 `GPIO11`
 - `SD_MISO` → 共用 `GPIO7`
-- `SD_CS` → `GPIO47`
+- `SD_CS` → `GPIO8`
 
 
 > `MSP2402` 的 `LCD / Touch / SD` 共用同一组 `SPI`：`GPIO11(MOSI)`、`GPIO12(SCK)`、`GPIO7(MISO)`。
@@ -62,7 +62,7 @@
 ## 5. 扩展排针与预留 IO
 
 - `GPIO6`：空闲，插针引出
-- `GPIO8`：空闲，插针引出
+- `GPIO47`：空闲，插针引出
 - `GPIO40`：麦克风预留
 - `GPIO41`：扬声器预留
 - `GPIO42`：空闲，插针引出
@@ -72,7 +72,7 @@
 | Pin | 排 1 | 排 2 | 排 3 |
 |:---:|------|------|------|
 | 1 | `GPIO6` | `3.3V` |`GND` |
-| 2 | `GPIO8` | `3.3V` |`GND` |
+| 2 | `GPIO47` | `3.3V` |`GND` |
 | 3 | `GPIO40` | `3.3V` |`GND` |
 | 7 | `GPIO41` | `3.3V` |`GND` |
 | 8 | `GPIO42` | `3.3V` |`GND` |
