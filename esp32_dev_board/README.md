@@ -1,82 +1,109 @@
 # ESP32 遥控器开发板
 
-## 原理图文件
-
-- `esp32_dev_board_block_schematic.drawio`：开发板框图草案
-- `esp32_dev_board_schematic.drawio`：更详细的原理图草案，按 KiCad 风格页面布局整理，已补 GPIO 编号和推荐器件型号
-
-## GPIO 最终分配（可落板版）
-
-- `GPIO0`：BOOT
-- `GPIO1`：左摇杆 `VRX`
-- `GPIO2`：左摇杆 `VRY`
-- `GPIO3`：右摇杆 `VRX`
-- `GPIO4`：右摇杆 `VRY`
-- `GPIO7`：电池电压检测
-- `GPIO9`：LCD `DC`
-- `GPIO10`：LCD `CS`
-- `GPIO11`：LCD `MOSI`
-- `GPIO12`：LCD `SCK`
-- `GPIO15`：按键 `KEY1`
-- `GPIO16`：按键 `KEY2`
-- `GPIO17`：按键 `KEY3`
-- `GPIO18`：LCD `RST`
-- `GPIO21`：LCD 背光 `PWM`
-- `GPIO38`：按键 `KEY4`
-- `GPIO39`：麦克风预留信号
-- `GPIO40`：扬声器预留信号
-- `GPIO43`：串口下载 `TX`
-- `GPIO44`：串口下载 `RX`
-- `GPIO48`：用户 LED
-
-## 保留 / 避让
-
-- `GPIO19 / GPIO20`：预留原生 USB
-- `GPIO45 / GPIO46`：避免接外设
-- `GPIO43 / GPIO44`：固定给下载调试
-
 ## 主控
 
-- 使用 `esp32-s3-n16r8.png` 板子
+- 直接选用 `n16r8_dev_board.png` 开发板作为主控核心
+- 开发板已自带基础供电、USB 转串口与下载支持电路
+- 整机仅通过开发板板载 `Type-C` 供电
+
+## 1. 左右摇杆
+
+- 左摇杆 `VRX` → `GPIO1`
+- 左摇杆 `VRY` → `GPIO2`
+- 右摇杆 `VRX` → `GPIO3`
+- 右摇杆 `VRY` → `GPIO4`
+
+## 2. 8 个按键矩阵
+
+- `ROW0` → `GPIO5`
+- `ROW1` → `GPIO6`
+- `COL0` → `GPIO8`
+- `COL1` → `GPIO13`
+- `COL2` → `GPIO14`
+- `COL3` → `GPIO15`
+- 按键布局：方向键 `UP / DOWN / LEFT / RIGHT` + 功能键 `A / B / X / Y`
+- 每个矩阵按键串联一只防鬼键二极管，器件选用 `1N4148` / `1N4148WS`
+
+## 3. 2 个独立按键
+
+- `L1` → `GPIO16`
+- `R1` → `GPIO17`
+
+## 4. LCD 模块（IPS / Touch / SD / 背光）
+
+### LCD / IPS 显示
+
+- `LCD_DC` → `GPIO9`
+- `LCD_CS` → `GPIO10`
+- `LCD_MOSI` → `GPIO11`
+- `LCD_SCK` → `GPIO12`
+- `LCD_MISO` → `GPIO7`
+- `LCD_RST` → `GPIO18`
+
+### Touch
+
+- `T_CLK` → 共用 `GPIO12`
+- `T_DIN` → 共用 `GPIO11`
+- `T_DO` → 共用 `GPIO7`
+- `T_CS` → `GPIO38`
+- `T_IRQ` → `GPIO39`
+
+### SD 卡
+
+- `SD_SCK` → 共用 `GPIO12`
+- `SD_MOSI` → 共用 `GPIO11`
+- `SD_MISO` → 共用 `GPIO7`
+- `SD_CS` → `GPIO47`
+
+### 背光
+
+- `LCD_BL_PWM` → `GPIO21`
+
+> `MSP2402` 的 `LCD / Touch / SD` 共用同一组 `SPI`：`GPIO11(MOSI)`、`GPIO12(SCK)`、`GPIO7(MISO)`。
+
+## 5. 麦克风、扬声器与剩余 IO 预留排针
+
+- `GPIO40`：扬声器预留
+- `GPIO41`：麦克风预留
+- `GPIO35`：剩余 `IO` 预留
+- `GPIO36`：剩余 `IO` 预留
+- `GPIO37`：剩余 `IO` 预留
+- `GPIO42`：剩余 `IO` 预留
+
+建议做成一组单排插针：
+
+- 仅信号脚：最少 `1 x 7Pin`
+- 若同时带 `3.3V` 和 `GND`：建议 `1 x 9Pin`
+
+## 开发板板载占用
+
+- 电源灯：不占 `GPIO`
+- 串口 `TX / RX` 指示灯：占用下载串口
+- 板载 `RGB` 灯：占用 `GPIO48`
+- `GPIO19 / GPIO20`：开发板原生 `USB`
+- `GPIO43 / GPIO44`：下载调试串口
+- `GPIO45 / GPIO46`：不接外设
 
 ## 输入器件
 
 - 2 个霍尔摇杆 `huoer.png`
-- 【4 只】`B3F-1050` 象牙白色 0.98N `[6x6x7.3mm 方头]`
+- 【10 只】轻触按键，其中 `8` 只组成 `2 x 4` 按键矩阵，按游戏手柄布局分为方向键 `UP / DOWN / LEFT / RIGHT` 与功能键 `A / B / X / Y`
+- 【2 只】独立按键：肩键 `L1 / R1`
+- 按键矩阵每个按键串联一只小信号二极管，选用 `1N4148` / `1N4148WS`
+- 如统一采购，可继续选用 `B3F-1050` 象牙白色 0.98N `[6x6x7.3mm 方头]`
 
 ## 显示器件
 
 - 2.4 寸 IPS 显示器 `ScreenShot_2026-04-26_131844_930.png` / `MSP2402_SIZE.png`
-- 屏幕背光驱动
-- 背光方案：直供 or 三极管 / MOS 控背光
+- 集成 `IPS` 显示、`Touch`、`SD` 卡接口
+- 背光使用 `GPIO21` 控制
 
 ## 电源部分
 
-- 3.3V 稳压
-- Type-C 9pin 母座
-- Type-C CC 电阻
 - 去耦电容
 - ESD / 保险丝
-- 单节锂电充电芯片
-- 充电状态指示灯
-- 锂电池座 / JST
-- 电池电量检测
 
-## 下载与启动
-
-- CH340 USB 转串口模块
-- EN / BOOT / RST
-- 自动下载电路
-
-## 音频预留
-
-- 麦克风：只预留 CPU 管脚插针，不做额外前端处理
-- 扬声器：只预留 CPU 管脚插针，不做额外功放处理
-
-## 指示与灯效
-
-- 电源指示灯
-- 一个用户 LED
+- 开发板板载 `Type-C`、稳压、下载电路已具备
 
 ## 待确认
 
