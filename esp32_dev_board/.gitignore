@@ -2,3 +2,9 @@ kicad_lib
 
 kicad-footprints
 kicad-symbols
+.codex_tmp
+*.bak
+*.tmp
+*.log
+
+
