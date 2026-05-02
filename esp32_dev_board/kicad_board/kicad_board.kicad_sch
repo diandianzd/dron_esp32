@@ -3990,7 +3990,7 @@
 	)
 	(wire
 		(pts
-			(xy 191.77 119.38) (xy 198.12 119.38)
+			(xy 191.77 119.38) (xy 199.39 119.38)
 		)
 		(stroke
 			(width 0)
@@ -6019,7 +6019,7 @@
 		(uuid "424b458c-47ef-4bdd-87ee-0b141cad1048")
 	)
 	(label "74HC165_PL"
-		(at 198.12 119.38 0)
+		(at 199.39 119.38 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6610,8 +6610,9 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "03526e96-3b53-4cd3-86b3-661d3ed76033")
-		(property "Reference" "J1"
+		(property "Reference" "MSP2402"
 			(at 53.34 20.32 0)
+			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6742,7 +6743,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "J1")
+					(reference "MSP2402")
 					(unit 1)
 				)
 			)
@@ -7243,7 +7244,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 71.882 99.06 90)
 			(hide yes)
 			(show_name no)
@@ -7380,7 +7381,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "2dc43117-6049-4117-8320-7bc841caa262")
-		(property "Reference" "SW_DOWN"
+		(property "Reference" "SW_DOWN1"
 			(at 86.36 129.54 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7800,7 +7801,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_DOWN")
+					(reference "SW_DOWN1")
 					(unit 1)
 				)
 			)
@@ -8071,7 +8072,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 222.25 65.278 90)
 			(hide yes)
 			(show_name no)
@@ -8131,7 +8132,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "3f2f433b-36b7-4c5b-a6e0-aad08b7a781f")
-		(property "Reference" "SW_X"
+		(property "Reference" "SW_X1"
 			(at 64.77 163.83 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8551,7 +8552,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_X")
+					(reference "SW_X1")
 					(unit 1)
 				)
 			)
@@ -8591,7 +8592,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:C_1206_3216Metric"
 			(at 214.3252 73.66 0)
 			(hide yes)
 			(show_name no)
@@ -8673,7 +8674,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:C_1206_3216Metric"
 			(at 224.4852 46.99 0)
 			(hide yes)
 			(show_name no)
@@ -8733,7 +8734,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "4dd79201-56d0-4cfa-8a61-b252d42615ac")
-		(property "Reference" "SW_Y"
+		(property "Reference" "SW_Y1"
 			(at 88.9 154.94 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9153,7 +9154,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_Y")
+					(reference "SW_Y1")
 					(unit 1)
 				)
 			)
@@ -9786,7 +9787,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 76.962 152.4 90)
 			(hide yes)
 			(show_name no)
@@ -9868,7 +9869,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 61.722 193.04 90)
 			(hide yes)
 			(show_name no)
@@ -9950,7 +9951,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 50.292 181.61 90)
 			(hide yes)
 			(show_name no)
@@ -10032,7 +10033,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:C_1206_3216Metric"
 			(at 224.4852 24.13 0)
 			(hide yes)
 			(show_name no)
@@ -10981,7 +10982,7 @@
 				)
 			)
 		)
-		(property "Footprint" "kicad_api_lib:ESP32-S3-WROOM-1-N16R8"
+		(property "Footprint" "kicad_api_lib:ESP_ESP32-S3-N16R8-DEV-BOARD"
 			(at 206.756 24.892 0)
 			(hide yes)
 			(show_name no)
@@ -11409,7 +11410,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 222.25 85.598 90)
 			(hide yes)
 			(show_name no)
@@ -11491,7 +11492,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 96.012 182.88 90)
 			(hide yes)
 			(show_name no)
@@ -11573,7 +11574,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 99.822 116.84 90)
 			(hide yes)
 			(show_name no)
@@ -11711,7 +11712,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "98c31d89-9790-4cdd-8e4b-a29ac6772a9d")
-		(property "Reference" "SW_LEFT"
+		(property "Reference" "SW_LEFT1"
 			(at 68.58 114.3 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12131,7 +12132,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_LEFT")
+					(reference "SW_LEFT1")
 					(unit 1)
 				)
 			)
@@ -12171,7 +12172,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:C_1206_3216Metric"
 			(at 211.7852 95.25 0)
 			(hide yes)
 			(show_name no)
@@ -12251,7 +12252,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:PinHeader_1x05_P2.54mm_Vertical"
 			(at 254 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -12262,7 +12263,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "kicad-embed://Conn_01x05_Pin.kicad_sym"
 			(at 254 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -12342,7 +12343,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 68.072 130.81 90)
 			(hide yes)
 			(show_name no)
@@ -12499,7 +12500,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 231.14 37.338 90)
 			(hide yes)
 			(show_name no)
@@ -13017,7 +13018,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:PinHeader_1x05_P2.54mm_Vertical"
 			(at 245.11 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -13086,7 +13087,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "b2a1ce47-f63a-4b3b-a172-49433789c2d8")
-		(property "Reference" "SW_B"
+		(property "Reference" "SW_B1"
 			(at 111.76 166.37 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13506,7 +13507,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_B")
+					(reference "SW_B1")
 					(unit 1)
 				)
 			)
@@ -13546,7 +13547,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 56.642 111.76 90)
 			(hide yes)
 			(show_name no)
@@ -13606,7 +13607,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c64cd655-0b7e-4efd-9f41-aae4db1954a3")
-		(property "Reference" "SW_UP"
+		(property "Reference" "SW_UP1"
 			(at 86.36 99.06 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14026,7 +14027,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_UP")
+					(reference "SW_UP1")
 					(unit 1)
 				)
 			)
@@ -14044,7 +14045,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "c9e4e564-2130-4312-8c77-64e0c241a0af")
-		(property "Reference" "SW_A"
+		(property "Reference" "SW_A1"
 			(at 85.09 176.53 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14464,7 +14465,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_A")
+					(reference "SW_A1")
 					(unit 1)
 				)
 			)
@@ -14638,7 +14639,7 @@
 		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "d8df0080-5459-42cf-9407-d8517ca688cf")
-		(property "Reference" "SW_RIGHT"
+		(property "Reference" "SW_RIGHT1"
 			(at 111.76 118.11 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15058,7 +15059,7 @@
 		(instances
 			(project "kicad_board"
 				(path "/a7dd97f2-6514-429e-add2-405726f2088f"
-					(reference "SW_RIGHT")
+					(reference "SW_RIGHT1")
 					(unit 1)
 				)
 			)
@@ -15096,7 +15097,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:PinHeader_1x05_P2.54mm_Vertical"
 			(at 264.16 139.7 0)
 			(hide yes)
 			(show_name no)
@@ -15184,7 +15185,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "kicad_api_lib:R_1206_3216Metric"
 			(at 234.95 17.018 90)
 			(hide yes)
 			(show_name no)
@@ -15549,4 +15550,25 @@
 		)
 	)
 	(embedded_fonts no)
+	(embedded_files
+		(file
+			(name "Conn_01x05_Pin.kicad_sym")
+			(type other)
+			(data |KLUv/WCAEK0WAFYhYh8wkR5d6OaU8E5OW3jklKrVaY+gUitDZI1fjsgo2CEMWQBXAFgA8PprQZcY
+				rTQOYc/a5axEheek19mxZT3kOM6D/YoV1mkhx3lanRBIOc1zsNZftHaSew22+3lKb30/x+vVKZDz
+				RITJPWpyU9ef+DoGcp7JpJD+5MowlLGaFyjNMRolhkl67ZuZ61vOg3PlluVVpPYzFmH+Cj/zFex6
+				KkiGdp1je7RuXlW/bnmkdZav278WX7cXZoF+I8TXJxcGPcdqUotJ7HRaEL+VNz50/QTW+bWviQOT
+				RHVhUDhIrvONGcdc+X3wQQBUKDQPAhIAfD3TaUFrtW5Y3s9kfpF+qZ7CeZHeHcj8baeUOnEH7ufK
+				a/2qq3m9uqN1qz+znbfC7l7BMUeGa91yndfm/4YgT/REULqUFEUgCAYDN02tndbeQRpQqlN3eDm2
+				YybG0XadAucIlDR97ejgJCrT4Gwz+lYgmB6hUJAmr5Nm7CmdmWLRctlus0w9yXUly5nxy99oQCEk
+				QruW1SEXgIagwTEyJSIiI0lBUlgOUEQghujGOViQBJS0ggKACxnqohhMcG5zd1/6gQnOYbY1ZZhq
+				zpLWtIMJFGUtaB/URoMoDYUB+DljwrkELpcOxiVHPiS6DcETV2Y0UJArkWPmOew2Lr9ReIqFhJpX
+				mExL24CYk/CIMvQDBITeWseD1JOfhkYU5G1rHmILbG1gvDx3nhVkmiqywFKZCwZHodISGskKAgFI
+				ZFPtWHAFKwKklIDv6FN8EO7Yh5x4ez3ULhopFXGMyrkbQWOZ/TTELocizdB7gENwK90aRfcWENEJ
+				SnyloJJBt9QhhQOrFJCba9tMAaA+LnUS5UCF9qCjJTag5bgY1PQzbytGwqIbbgdCfusCTDPERrc6
+				uCJGyIoVgJu95ThQ4uTtF/rSgoLHlIOkyXDBILoRZHMwLm4mVNpI5N6tBLyK2bFPPXoV|
+			)
+			(checksum "D67308C4A6D64121FFA438725E86A488")
+		)
+	)
 )
