@@ -89,6 +89,7 @@
 		)
 		(capping no)
 		(filling no)
+		(zone_defaults)
 		(pcbplotparams
 			(layerselection 0x00000000_00000000_55555555_5755f5ff)
 			(plot_on_all_layers_selection 0x00000000_00000000_00000000_00000000)
@@ -11005,6 +11006,17 @@
 		)
 		(embedded_fonts no)
 	)
+	(gr_rect
+		(start 55.8 50.4)
+		(end 234.6 141.8)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "Edge.Cuts")
+		(uuid "623138e5-2f85-438d-ab1f-f0a5f95d1a6c")
+	)
 	(segment
 		(start 194.5 91)
 		(end 194.5 94.927099)
@@ -14564,6 +14576,35 @@
 		(layer "B.Cu")
 		(net "/GPIO47")
 		(uuid "602fa50c-484c-420e-93b4-9a565d57d20d")
+	)
+	(zone
+		(net "GNDREF")
+		(layers "F.Cu" "B.Cu")
+		(uuid "132839ba-06ad-4515-9d4b-ace883a44332")
+		(name "futong")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0.5)
+		)
+		(min_thickness 0.25)
+		(fill
+			(mode hatch)
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(smoothing fillet)
+			(radius 1)
+			(island_removal_mode 0)
+			(hatch_thickness 1)
+			(hatch_gap 1.5)
+			(hatch_orientation 0)
+			(hatch_border_algorithm hatch_thickness)
+			(hatch_min_hole_area 0.15)
+		)
+		(polygon
+			(pts
+				(xy 58.091441 52.67183) (xy 57.563776 139.873795) (xy 232.645535 140.054635) (xy 232.659448 52.699634)
+			)
+		)
 	)
 	(embedded_fonts no)
 )
