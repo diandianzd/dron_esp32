@@ -34,5 +34,16 @@
 
 - 触摸和 SD 目前只做 `CS` 拉高，避免共用 SPI 时互相干扰
 - 背光当前直接全亮，后面要做游戏菜单时再接入 PWM 呼吸或亮度控制
-- 如果屏幕方向不对，可以改 `src/main.cpp` 里的 `tft.setRotation(1)`
+- 当前默认方向已调整为 `180°`，对应 [esp32_dev_board/joy/src/main.cpp](esp32_dev_board/joy/src/main.cpp#L17) 的 `kDefaultRotation = 3`
 - 这块板子使用 `CH343P` 做 USB 转串口，所以当前项目默认走 `UART0` 串口下载和串口监视，不启用 ESP32-S3 原生 USB CDC
+- 当前默认使用 `software SPI` 作为白屏规避方案；实测这套板子在 `hardware SPI` 路径下能启动但屏幕可能白屏
+
+## 调试提示
+
+- 上电后背光会先闪两次，这是最基础的背光通路自检
+- 串口会输出 `[lcd]` 开头的日志，方便确认程序是否正常跑到屏幕初始化
+- 屏幕会先跑一轮 `黑 / 白 / 红 / 绿 / 蓝` 冒烟测试，再进入循环色彩展示
+- 之后还会自动跑 `4 个 rotation 方向测试` 和 `网格测试`，用于判断方向、分辨率和局部绘图是否正常
+- 串口会额外打印 `RDMODE / RDMADCTL / RDPIXFMT / RDSELFDIAG` 等寄存器回读值，可用于判断 LCD 是否真的响应 SPI 命令
+- 如果背光亮了但屏幕一直白屏或黑屏，优先排查 `LCD_CS / LCD_DC / LCD_RST / SPI` 连线
+- 如果完全不亮，优先排查背光 MOSFET 方向、`GPIO21` 到栅极的连接，以及 `BL_A / BL_K` 供电
