@@ -12,7 +12,6 @@ constexpr uint8_t kPinLcdSck = 12;
 constexpr uint8_t kPinLcdMiso = 7;
 constexpr uint8_t kPinLcdRst = 18;
 constexpr uint8_t kPinLcdBacklight = 21;
-constexpr uint8_t kPinTouchCs = 38;
 constexpr uint8_t kPinSdCs = 8;
 constexpr bool kBacklightActiveHigh = true;
 constexpr uint32_t kLcdSpiFreqHz = 10000000;
@@ -23,6 +22,8 @@ constexpr uint32_t kUiRefreshMs = 60;
 constexpr uint32_t kInputScanMs = 12;
 constexpr uint32_t kSerialSummaryMs = 600;
 constexpr int kJoystickLogThreshold = 24;
+constexpr int kDashboardAxisRedrawThreshold = 8;
+constexpr uint32_t kDirectButtonDebounceMs = 24;
 constexpr uint32_t kSnakeStepMs = 180;
 constexpr int kStickDirectionThresholdPercent = 45;
 
@@ -38,7 +39,7 @@ constexpr uint8_t kPin165Q7 = 15;
 constexpr uint8_t kPinL1 = 16;
 constexpr uint8_t kPinR1 = 17;
 constexpr uint8_t kPinL2 = 35;
-constexpr uint8_t kPinR2 = 36;
+constexpr uint8_t kPinR2 = 0;
 
 constexpr uint16_t kBannerHeight = 48;
 constexpr uint16_t kBarWidth = 136;
@@ -126,6 +127,15 @@ size_t gSnakeLength = 0;
 GridPoint gSnakeFood = {0, 0};
 bool gSnakeGameOver = false;
 int gSnakeScore = 0;
+bool gDashboardForceRedraw = true;
+bool gDisplayedAnyButtonPressed = false;
+uint8_t gDisplayedShiftRegisterRaw = 0x00;
+int gDisplayedJoystickValues[sizeof(gJoysticks) / sizeof(gJoysticks[0])] = {-10000, -10000, -10000, -10000};
+bool gDisplayedButtonStates[(sizeof(gShiftButtons) / sizeof(gShiftButtons[0])) +
+                            (sizeof(gDirectButtons) / sizeof(gDirectButtons[0]))] = {};
+bool gDisplayedDirectRawStates[sizeof(gDirectButtons) / sizeof(gDirectButtons[0])] = {};
+bool gDirectButtonRawStates[sizeof(gDirectButtons) / sizeof(gDirectButtons[0])] = {};
+uint32_t gDirectButtonLastChangeMs[sizeof(gDirectButtons) / sizeof(gDirectButtons[0])] = {};
 
 void formatShiftBits(char *buffer, size_t bufferSize, uint8_t value) {
   if (bufferSize < 9) {
@@ -373,7 +383,7 @@ void logPinMap() {
   Serial.println("[lcd] pin map");
   Serial.printf("  CS=%u DC=%u RST=%u BL=%u\n", kPinLcdCs, kPinLcdDc, kPinLcdRst, kPinLcdBacklight);
   Serial.printf("  SCK=%u MOSI=%u MISO=%u\n", kPinLcdSck, kPinLcdMosi, kPinLcdMiso);
-  Serial.printf("  T_CS=%u SD_CS=%u\n", kPinTouchCs, kPinSdCs);
+  Serial.printf("  T_CS=%s SD_CS=%u\n", "unused", kPinSdCs);
   Serial.println("  SPI_MODE=hardware");
   Serial.printf("  JOY: LX=%u LY=%u RX=%u RY=%u\n", kPinLeftStickX, kPinLeftStickY, kPinRightStickX, kPinRightStickY);
   Serial.printf("  74HC165: PL=%u CP=%u Q7=%u\n", kPin165Pl, kPin165Cp, kPin165Q7);
@@ -392,10 +402,8 @@ void logDisplayRegisters() {
 
 void setupSharedSpiChipSelects() {
   pinMode(kPinLcdCs, OUTPUT);
-  pinMode(kPinTouchCs, OUTPUT);
   pinMode(kPinSdCs, OUTPUT);
   digitalWrite(kPinLcdCs, HIGH);
-  digitalWrite(kPinTouchCs, HIGH);
   digitalWrite(kPinSdCs, HIGH);
 }
 
@@ -417,6 +425,15 @@ void setupInputs() {
   pinMode(kPinR1, INPUT_PULLUP);
   pinMode(kPinL2, INPUT_PULLUP);
   pinMode(kPinR2, INPUT_PULLUP);
+
+  const uint8_t directPins[] = {kPinL1, kPinR1, kPinL2, kPinR2};
+  for (size_t i = 0; i < (sizeof(directPins) / sizeof(directPins[0])); ++i) {
+    const bool pressed = digitalRead(directPins[i]) == LOW;
+    gDirectButtons[i].pressed = pressed;
+    gDirectButtons[i].previousPressed = pressed;
+    gDirectButtonRawStates[i] = pressed;
+    gDirectButtonLastChangeMs[i] = millis();
+  }
 
   Serial.println("[input] input pins configured");
 }
@@ -478,10 +495,19 @@ void readInputs() {
     gShiftButtons[i].pressed = !rawHigh;
   }
 
-  gDirectButtons[0].pressed = digitalRead(kPinL1) == LOW;
-  gDirectButtons[1].pressed = digitalRead(kPinR1) == LOW;
-  gDirectButtons[2].pressed = digitalRead(kPinL2) == LOW;
-  gDirectButtons[3].pressed = digitalRead(kPinR2) == LOW;
+  const uint8_t directPins[] = {kPinL1, kPinR1, kPinL2, kPinR2};
+  const uint32_t now = millis();
+  for (size_t i = 0; i < (sizeof(directPins) / sizeof(directPins[0])); ++i) {
+    const bool rawPressed = digitalRead(directPins[i]) == LOW;
+    if (rawPressed != gDirectButtonRawStates[i]) {
+      gDirectButtonRawStates[i] = rawPressed;
+      gDirectButtonLastChangeMs[i] = now;
+    }
+
+    if ((now - gDirectButtonLastChangeMs[i]) >= kDirectButtonDebounceMs) {
+      gDirectButtons[i].pressed = gDirectButtonRawStates[i];
+    }
+  }
 
   logInputChanges();
 }
@@ -528,6 +554,7 @@ void drawButtonBox(int x, int y, const ButtonState &button, uint16_t activeColor
 
 void drawDashboardFrame() {
   tft.fillScreen(ILI9341_BLACK);
+  gDashboardForceRedraw = true;
 
   tft.fillRoundRect(8, 8, tft.width() - 16, 34, 8, ILI9341_DARKCYAN);
   tft.setTextColor(ILI9341_WHITE, ILI9341_DARKCYAN);
@@ -542,41 +569,74 @@ void drawDashboardFrame() {
 }
 
 void updateInputDashboard() {
+  const bool fullRedraw = gDashboardForceRedraw;
+  gDashboardForceRedraw = false;
+
   char bitBuffer[9] = {};
   formatShiftBits(bitBuffer, sizeof(bitBuffer), gShiftRegisterRaw);
 
-  tft.fillRect(224, 18, 88, 10, ILI9341_DARKCYAN);
-  tft.setTextSize(1);
-  tft.setCursor(228, 20);
-  tft.print(anyButtonPressed() ? "BTN ACTIVE" : "BTN IDLE");
+  const bool anyPressed = anyButtonPressed();
+  if (fullRedraw || anyPressed != gDisplayedAnyButtonPressed) {
+    gDisplayedAnyButtonPressed = anyPressed;
+    tft.fillRect(224, 18, 88, 10, ILI9341_DARKCYAN);
+    tft.setTextSize(1);
+    tft.setCursor(228, 20);
+    tft.print(anyPressed ? "BTN ACTIVE" : "BTN IDLE");
+  }
 
-  drawBar(12, 54, gJoysticks[0].label, gJoysticks[0].value);
-  drawBar(172, 54, gJoysticks[1].label, gJoysticks[1].value);
-  drawBar(12, 108, gJoysticks[2].label, gJoysticks[2].value);
-  drawBar(172, 108, gJoysticks[3].label, gJoysticks[3].value);
+  if (fullRedraw || gDisplayedDirectRawStates[3] != gDirectButtonRawStates[3] ||
+      gDisplayedButtonStates[(sizeof(gShiftButtons) / sizeof(gShiftButtons[0])) + 3] != gDirectButtons[3].pressed) {
+    gDisplayedDirectRawStates[3] = gDirectButtonRawStates[3];
+    tft.fillRect(206, 31, 102, 8, ILI9341_DARKCYAN);
+    tft.setTextColor(ILI9341_WHITE, ILI9341_DARKCYAN);
+    tft.setTextSize(1);
+    tft.setCursor(208, 31);
+    tft.printf("R2 raw:%c st:%c",
+               gDirectButtonRawStates[3] ? 'L' : 'H',
+               gDirectButtons[3].pressed ? 'D' : 'U');
+  }
 
-  tft.setCursor(202, 152);
-  tft.printf("0x%02X", gShiftRegisterRaw);
-  tft.fillRect(202, 170, 92, 10, ILI9341_BLACK);
-  tft.setTextColor(ILI9341_WHITE, ILI9341_BLACK);
-  tft.setTextSize(1);
-  tft.setCursor(202, 170);
-  tft.print(bitBuffer);
+  const int axisX[] = {12, 172, 12, 172};
+  const int axisY[] = {54, 54, 108, 108};
+  for (size_t i = 0; i < (sizeof(gJoysticks) / sizeof(gJoysticks[0])); ++i) {
+    if (fullRedraw || abs(gJoysticks[i].value - gDisplayedJoystickValues[i]) >= kDashboardAxisRedrawThreshold) {
+      gDisplayedJoystickValues[i] = gJoysticks[i].value;
+      drawBar(axisX[i], axisY[i], gJoysticks[i].label, gJoysticks[i].value);
+    }
+  }
 
-  drawButtonBox(10, 178, gShiftButtons[0], ILI9341_YELLOW);
-  drawButtonBox(88, 178, gShiftButtons[1], ILI9341_YELLOW);
-  drawButtonBox(166, 178, gShiftButtons[2], ILI9341_YELLOW);
-  drawButtonBox(244, 178, gShiftButtons[3], ILI9341_YELLOW);
+  if (fullRedraw || gShiftRegisterRaw != gDisplayedShiftRegisterRaw) {
+    gDisplayedShiftRegisterRaw = gShiftRegisterRaw;
+    tft.fillRect(202, 152, 92, 28, ILI9341_BLACK);
+    tft.setTextColor(ILI9341_WHITE, ILI9341_BLACK);
+    tft.setTextSize(1);
+    tft.setCursor(202, 152);
+    tft.printf("0x%02X", gShiftRegisterRaw);
+    tft.setCursor(202, 170);
+    tft.print(bitBuffer);
+  }
 
-  drawButtonBox(10, 200, gShiftButtons[4], ILI9341_PINK);
-  drawButtonBox(88, 200, gShiftButtons[5], ILI9341_PINK);
-  drawButtonBox(166, 200, gShiftButtons[6], ILI9341_PINK);
-  drawButtonBox(244, 200, gShiftButtons[7], ILI9341_PINK);
+  const int shiftX[] = {10, 88, 166, 244, 10, 88, 166, 244};
+  const int shiftY[] = {178, 178, 178, 178, 200, 200, 200, 200};
+  const uint16_t shiftColor[] = {ILI9341_YELLOW, ILI9341_YELLOW, ILI9341_YELLOW, ILI9341_YELLOW,
+                                 ILI9341_PINK, ILI9341_PINK, ILI9341_PINK, ILI9341_PINK};
+  for (size_t i = 0; i < (sizeof(gShiftButtons) / sizeof(gShiftButtons[0])); ++i) {
+    if (fullRedraw || gShiftButtons[i].pressed != gDisplayedButtonStates[i]) {
+      gDisplayedButtonStates[i] = gShiftButtons[i].pressed;
+      drawButtonBox(shiftX[i], shiftY[i], gShiftButtons[i], shiftColor[i]);
+    }
+  }
 
-  drawButtonBox(10, 222, gDirectButtons[0], ILI9341_GREENYELLOW);
-  drawButtonBox(88, 222, gDirectButtons[1], ILI9341_GREENYELLOW);
-  drawButtonBox(166, 222, gDirectButtons[2], ILI9341_ORANGE);
-  drawButtonBox(244, 222, gDirectButtons[3], ILI9341_ORANGE);
+  const int directX[] = {10, 88, 166, 244};
+  const int directY[] = {222, 222, 222, 222};
+  const uint16_t directColor[] = {ILI9341_GREENYELLOW, ILI9341_GREENYELLOW, ILI9341_ORANGE, ILI9341_ORANGE};
+  const size_t directOffset = sizeof(gShiftButtons) / sizeof(gShiftButtons[0]);
+  for (size_t i = 0; i < (sizeof(gDirectButtons) / sizeof(gDirectButtons[0])); ++i) {
+    if (fullRedraw || gDirectButtons[i].pressed != gDisplayedButtonStates[directOffset + i]) {
+      gDisplayedButtonStates[directOffset + i] = gDirectButtons[i].pressed;
+      drawButtonBox(directX[i], directY[i], gDirectButtons[i], directColor[i]);
+    }
+  }
 
 }
 
@@ -584,7 +644,7 @@ void printPeriodicSummary() {
   char bitBuffer[9] = {};
   formatShiftBits(bitBuffer, sizeof(bitBuffer), gShiftRegisterRaw);
 
-  Serial.printf("[summary] LX=%4d LY=%4d RX=%4d RY=%4d | 165=0x%02X (%s) | L1=%d R1=%d L2=%d R2=%d\n",
+  Serial.printf("[summary] LX=%4d LY=%4d RX=%4d RY=%4d | 165=0x%02X (%s) | L1=%d R1=%d L2=%d R2=%d | RAW L1=%d R1=%d L2=%d R2=%d\n",
                 gJoysticks[0].value,
                 gJoysticks[1].value,
                 gJoysticks[2].value,
@@ -594,7 +654,11 @@ void printPeriodicSummary() {
                 gDirectButtons[0].pressed,
                 gDirectButtons[1].pressed,
                 gDirectButtons[2].pressed,
-                gDirectButtons[3].pressed);
+                gDirectButtons[3].pressed,
+                gDirectButtonRawStates[0],
+                gDirectButtonRawStates[1],
+                gDirectButtonRawStates[2],
+                gDirectButtonRawStates[3]);
 }
 
 void runDisplaySmokeTest() {
