@@ -23,6 +23,13 @@
 - `T_CS` -> `GPIO38`
 - `SD_CS` -> `GPIO8`
 
+独立按键：
+
+- `L1` -> `GPIO16`
+- `R1` -> `GPIO17`
+- `L2` -> `GPIO35`
+- `R2` -> `GPIO0`
+
 ## 运行
 
 1. 打开这个项目目录
@@ -33,6 +40,7 @@
 ## 说明
 
 - 触摸和 SD 目前只做 `CS` 拉高，避免共用 SPI 时互相干扰
+- `R2` 复用 `GPIO0`，这是 ESP32-S3 的启动配置脚；如果在上电或复位瞬间按住 `R2`，开发板可能进入下载模式
 - 背光当前直接全亮，后面要做游戏菜单时再接入 PWM 呼吸或亮度控制
 - 当前默认方向已调整为 `180°`，对应 [esp32_dev_board/joy/src/main.cpp](esp32_dev_board/joy/src/main.cpp#L17) 的 `kDefaultRotation = 3`
 - 这块板子使用 `CH343P` 做 USB 转串口，所以当前项目默认走 `UART0` 串口下载和串口监视，不启用 ESP32-S3 原生 USB CDC
