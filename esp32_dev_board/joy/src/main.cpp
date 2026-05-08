@@ -15,7 +15,6 @@ constexpr uint8_t kPinLcdBacklight = 21;
 constexpr uint8_t kPinTouchCs = 38;
 constexpr uint8_t kPinSdCs = 8;
 constexpr bool kBacklightActiveHigh = true;
-constexpr bool kUseSoftwareSpi = true;
 constexpr uint32_t kLcdSpiFreqHz = 10000000;
 constexpr uint16_t kSmokeTestDelayMs = 320;
 constexpr uint16_t kRotationTestDelayMs = 420;
@@ -49,7 +48,7 @@ constexpr int kSnakeRows = 15;
 constexpr int kSnakeCellSize = 16;
 
 SPIClass lcdSpi(FSPI);
-Adafruit_ILI9341 tft(kPinLcdCs, kPinLcdDc, kPinLcdMosi, kPinLcdSck, kPinLcdRst, kPinLcdMiso);
+Adafruit_ILI9341 tft(&lcdSpi, kPinLcdDc, kPinLcdCs, kPinLcdRst);
 
 struct JoystickChannel {
   const char *label;
@@ -375,7 +374,7 @@ void logPinMap() {
   Serial.printf("  CS=%u DC=%u RST=%u BL=%u\n", kPinLcdCs, kPinLcdDc, kPinLcdRst, kPinLcdBacklight);
   Serial.printf("  SCK=%u MOSI=%u MISO=%u\n", kPinLcdSck, kPinLcdMosi, kPinLcdMiso);
   Serial.printf("  T_CS=%u SD_CS=%u\n", kPinTouchCs, kPinSdCs);
-  Serial.printf("  SPI_MODE=%s\n", kUseSoftwareSpi ? "software" : "hardware");
+  Serial.println("  SPI_MODE=hardware");
   Serial.printf("  JOY: LX=%u LY=%u RX=%u RY=%u\n", kPinLeftStickX, kPinLeftStickY, kPinRightStickX, kPinRightStickY);
   Serial.printf("  74HC165: PL=%u CP=%u Q7=%u\n", kPin165Pl, kPin165Cp, kPin165Q7);
   Serial.printf("  DIRECT BTN: L1=%u R1=%u L2=%u R2=%u\n", kPinL1, kPinR1, kPinL2, kPinR2);
@@ -681,14 +680,9 @@ void setup() {
   pulseBacklightTest();
   hardResetDisplay();
 
-  if (kUseSoftwareSpi) {
-    Serial.println("[lcd] software spi begin");
-    tft.begin();
-  } else {
-    Serial.printf("[lcd] hardware spi begin, freq=%luHz\n", static_cast<unsigned long>(kLcdSpiFreqHz));
-    lcdSpi.begin(kPinLcdSck, kPinLcdMiso, kPinLcdMosi, -1);
-    tft.begin(kLcdSpiFreqHz);
-  }
+  Serial.printf("[lcd] hardware spi begin, freq=%luHz\n", static_cast<unsigned long>(kLcdSpiFreqHz));
+  lcdSpi.begin(kPinLcdSck, kPinLcdMiso, kPinLcdMosi, kPinLcdCs);
+  tft.begin(kLcdSpiFreqHz);
   tft.setRotation(kDefaultRotation);
   tft.invertDisplay(false);
   Serial.printf("[lcd] size=%dx%d rotation=%d\n", tft.width(), tft.height(), kDefaultRotation);
