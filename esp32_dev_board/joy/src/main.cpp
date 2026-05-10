@@ -28,6 +28,7 @@ void loop() {
   static uint32_t lastUiRefreshMs = 0;
   static uint32_t lastSerialSummaryMs = 0;
   static uint32_t lastSnakeStepMs = 0;
+  static uint32_t lastMarioStepMs = 0;
 
   const uint32_t now = millis();
 
@@ -48,6 +49,11 @@ void loop() {
   if (gScreenMode == ScreenMode::Snake && now - lastSnakeStepMs >= kSnakeStepMs) {
     lastSnakeStepMs = now;
     stepSnakeGame();
+  }
+
+  if (gScreenMode == ScreenMode::Mario && now - lastMarioStepMs >= kMarioStepMs) {
+    lastMarioStepMs = now;
+    stepMarioGame();
   }
 
   if (now - lastSerialSummaryMs >= kSerialSummaryMs) {

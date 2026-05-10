@@ -8,5 +8,6 @@ void setScreenMode(ScreenMode mode);
 void handleModeToggle();
 void updateSnakeDirectionFromInputs();
 void stepSnakeGame();
+void stepMarioGame();
 
 }  // namespace joy

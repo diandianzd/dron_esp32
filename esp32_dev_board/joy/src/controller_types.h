@@ -31,6 +31,7 @@ struct GridPoint {
 enum class ScreenMode {
   InputTest,
   Snake,
+  Mario,
 };
 
 enum class SnakeDirection {

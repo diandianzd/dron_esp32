@@ -27,6 +27,7 @@ constexpr int kJoystickLogThreshold = 24;
 constexpr int kDashboardAxisRedrawThreshold = 8;
 constexpr uint32_t kDirectButtonDebounceMs = 24;
 constexpr uint32_t kSnakeStepMs = 180;
+constexpr uint32_t kMarioStepMs = 70;
 constexpr int kStickDirectionThresholdPercent = 45;
 
 constexpr uint8_t kPinLeftStickX = 2;
